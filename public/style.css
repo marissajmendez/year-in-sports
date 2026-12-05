@@ -332,4 +332,4 @@ body:not(.reserve) #timingWrap,body.gift-mode #timingWrap{display:none}
 .flat-scroll{cursor:grab;user-select:none;-webkit-user-select:none}
 .flat-scroll.grabbing{cursor:grabbing}
 /* desktop: keep the email/text reassurance on one line */
-@media(min-width:900px){.steps-note.one,.etatop .one{white-space:nowrap}}
+@media(min-width:900px){.steps-note.one,.etatop .one{white-space:nowrap}.steps-note.one{font-size:13px;letter-spacing:-.01em}}
