@@ -261,7 +261,7 @@ function interleave(list) {
 
 function pack(hero, rest, k) {
   const C = BOTTLE.circ, colW = C / 4, gap = 0.14;
-  const offs = [0, 1, 2, -1].slice(0, k);   // left to right after the name plate: 0, +1, +2, then the column that wraps around to its left
+  const offs = [0, 1, 2, 3].slice(0, k);   // left to right after the name plate: 0, +1, +2, then the column that wraps around to its left
   const cols = offs.map((o) => ({ x: o * colW, items: [], h: 0 }));
   cols[0].items.push(hero); cols[0].h = hero.h + gap;
   const total = rest.reduce((a, i) => a + i.h + gap, 0) + cols[0].h, target = total / k;
