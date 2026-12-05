@@ -15,7 +15,7 @@ window.BOTTLE_CONFIG = {
   // Demo mode only (no orderEndpoint): codes the preview accepts. Live codes come from the Sheet.
   demoCodes: { FRIENDS25: { percent: 25 } },
   pay: {
-    venmo: "marissa-and-nathan",            // without the @ — change before sharing widely
+    venmo: "marissajmendez",            // without the @
     zelle: "",
     paypal: "",
     cashapp: ""
