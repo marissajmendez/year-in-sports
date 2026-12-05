@@ -315,3 +315,5 @@ details.extras>summary h2::after{content:'＋';margin-left:auto;font-size:22px;c
 .cart .gfields{display:flex;flex-direction:column;gap:6px;margin-top:8px}.cart .gfields input{border:1.5px solid var(--line);border-radius:10px;padding:9px 11px;font:500 14px Inter,sans-serif;width:100%;background:#faf8f4}
 .eta-g{color:var(--mut);font-weight:500;font-size:.85em}
 .uw-bottle img{display:block;width:130px;height:auto;margin-left:-20px}
+
+body:not(.reserve) #timingWrap,body.gift-mode #timingWrap{display:none}

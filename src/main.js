@@ -319,7 +319,7 @@ $('#code').addEventListener('input', () => { if (applied && $('#code').value.tri
 function addBusinessDays(d, n) { const x = new Date(d); while (n > 0) { x.setDate(x.getDate() + 1); if (x.getDay() % 6) n--; } return x; }
 function renderEta() {
   const R = RES(); $('#etaTop').hidden = !(R.on && !giftMode); $('#eta').hidden = !!R.on;
-  if (R.on) { $('#etaTop').innerHTML = `<b>Reserve now, no payment.</b> I'll contact you when Strava's Year in Sport is out${R.eta ? ` (ETA ${esc(R.eta)})` : ''}, then ship about 2 weeks later.`; return; }
+  if (R.on) { $('#etaTop').innerHTML = `<b>Reserve now, no payment.</b> You'll get an email or text when Strava's Year in Sport is out${R.eta ? ` (expected ${esc(R.eta)})` : ''}. Your bottle ships about 3 weeks after you pay.`; return; }
   const fmt = (d) => d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
   const ready = addBusinessDays(new Date(), CFG.productionBusinessDays || 10);
   const m = String(CFG.shippingDays || '').match(/(\d+)\D+(\d+)/), lo = m ? +m[1] : 3, hi = m ? +m[2] : 5;
@@ -385,7 +385,7 @@ $('#orderForm').addEventListener('submit', async (e) => {
   const payload = {
     bottles: list, gifts: nGift, giftMessage: nGift && !live.reserve.on ? v('#giftMessage') : '',  customerName: v('#cName'), email: v('#cEmail'), phone: v('#cPhone'),
     shippingId: sh, address: sh === 'pickup' || live.reserve.on ? '' : `${v('#aStreet')}, ${v('#aCity')}, ${v('#aState').toUpperCase()} ${v('#aZip')}`,
-    payMethod: $('#payMethod').value, code: !live.reserve.on && applied ? applied.code : '', reserve: !!live.reserve.on, pricePoint: live.reserve.on ? Number((document.querySelector('input[name=pp]:checked') || {}).value) || 0 : 0, notes: v('#notes'), policiesAccepted: true, hp: '',
+    payMethod: $('#payMethod').value, code: !live.reserve.on && applied ? applied.code : '', reserve: !!live.reserve.on, pricePoint: live.reserve.on ? Number((document.querySelector('input[name=pp]:checked') || {}).value) || 0 : 0, notes: (live.reserve.on && $('#statsTiming').value ? `Stats timing: ${$('#statsTiming').value}. ` : '') + v('#notes'), policiesAccepted: true, hp: '',
   };
   submitting = true; const btn = $('#submitBtn'); btn.disabled = true; btn.textContent = 'Sending…';
   let result;
@@ -513,9 +513,9 @@ function showDone(o) {
     const R = RES();
     $('#stepOneT').textContent = 'Order reserved ✅';
     $('#stepOneS').innerHTML = `Your spot is saved at ${money(p.unit)} a bottle.<br>Nothing has been charged.`;
-    $('#stepNowT').innerHTML = `Add your stats and pay${R.eta ? ` <span class="eta-g">· ETA ${esc(R.eta)}</span>` : ''}`;
-    $('#stepPay').textContent = "When Strava's Year in Sport is out, you'll get an email or text to add your stats and pay.";
-    $('#stepNextT').textContent = 'Your bottle goes into production'; $('#stepNextS').textContent = 'It ships about 2 weeks after you pay.';
+    $('#stepNowT').innerHTML = `Add your stats and pay${R.eta ? ` <span class="eta-g">· expected ${esc(R.eta)}</span>` : ''}`;
+    $('#stepPay').textContent = "When Strava's Year in Sport is out, you'll get an email or text to add your stats and pay. Strava keeps updating through Dec 31, so you can also wait for your full year.";
+    $('#stepNextT').textContent = 'Your bottle goes into production'; $('#stepNextS').textContent = 'It ships within about 3 weeks of payment.';
   } else {
     $('#stepOneT').textContent = 'Order submitted'; $('#stepOneS').textContent = 'Got it. Details are saved.';
     $('#stepNowT').textContent = 'Payment pending'; $('#stepNextT').textContent = 'Payment received';
