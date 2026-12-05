@@ -322,13 +322,13 @@ export function seamShift(layout) {
 }
 
 /** Shift that puts the left edge of the name plate at the left edge of the picture, so the loop breaks after the last full sticker. */
-export function heroShift(layout, margin = 0.2) {
+export function heroShift(layout, margin = 0.12) {
   const h = layout.placements.find((p) => p.item.type === 'hero');
   if (!h) return seamShift(layout);
   return margin - (h.x - (h.item.w * h.scale) / 2);
 }
 
-export function renderBand(canvas, layout, ppi, { shiftHalf = false, shift: shiftIn = null, bg = null } = {}) {
+export function renderBand(canvas, layout, ppi, { shiftHalf = false, shift: shiftIn = null, bg = null, wrap = true } = {}) {
   const C = layout.width, H = layout.height;
   canvas.width = Math.round(C * ppi); canvas.height = Math.round(H * ppi);
   const ctx = canvas.getContext('2d');
@@ -338,7 +338,7 @@ export function renderBand(canvas, layout, ppi, { shiftHalf = false, shift: shif
   layout.placements.forEach((p) => {
     const half = (p.item.w * p.scale) / 2 + 0.1;
     let x = (((p.x + shift) % C) + C) % C;
-    [0, -C, C].forEach((d) => {
+    (wrap ? [0, -C, C] : [0]).forEach((d) => {
       const xx = x + d;
       if (xx + half < 0 || xx - half > C) return;
       ctx.save();

@@ -64,7 +64,7 @@ let bottle, layout, queued = false;
 const count = () => (layout ? layout.placements.filter((p) => p.item.type !== 'dots').length + layout.overflow.filter((i) => i.type !== 'dots').length : 0);
 
 function drawFlat() {
-  renderBand(flat, layout, 170, { shift: heroShift(layout) });   // the dashed line lands in white space, not on a sticker
+  renderBand(flat, layout, 170, { shift: heroShift(layout), wrap: false });   // the dashed line lands in white space, not on a sticker
 }
 // Flat view is static; a soft window drifts across it in step with the bottle's spin.
 (() => {
@@ -385,7 +385,7 @@ $('#orderForm').addEventListener('submit', async (e) => {
   if (state.name.trim()) list.push({ bottleName: state.name.trim(), design: forOrder(state) });
   list.forEach((b) => (b.overflowCount = layoutBottle(buildItems(b.design)).overflow.length));
   // a small picture of each design, emailed back to the customer as a keepsake
-  const previews = list.map((b) => { try { const lay = layoutBottle(buildItems(b.design)), c = document.createElement('canvas'); renderBand(c, lay, 80, { shift: heroShift(lay), bg: '#ffffff' }); return c.toDataURL('image/jpeg', 0.82); } catch (e) { return ''; } });
+  const previews = list.map((b) => { try { const lay = layoutBottle(buildItems(b.design)), c = document.createElement('canvas'); renderBand(c, lay, 80, { shift: heroShift(lay), bg: '#ffffff', wrap: false }); return c.toDataURL('image/jpeg', 0.82); } catch (e) { return ''; } });
   const payload = {
     previews, bottles: list, gifts: nGift, giftMessage: nGift && !live.reserve.on ? v('#giftMessage') : '',  customerName: v('#cName'), email: v('#cEmail'), phone: v('#cPhone'),
     shippingId: sh, address: sh === 'pickup' || live.reserve.on ? '' : `${v('#aStreet')}, ${v('#aCity')}, ${v('#aState').toUpperCase()} ${v('#aZip')}`,
