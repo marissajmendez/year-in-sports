@@ -10,7 +10,7 @@ window.BOTTLE_CONFIG = {
     { id: "ship",   label: "Ship to me (USPS)",         price: 10 }
   ],
   // RESERVE MODE (pre-order): people reserve now, pay later once Strava's Year in Sport is out. When the Sheet is connected these come from its Settings tab.
-  reserve: { on: true, price: 85, fullPrice: 100, deadline: "December 15", eta: "Dec 10", pricePoints: [], freeShipMin: 2, bonusMin: 0, bonusText: "" },
+  reserve: { on: true, price: 75, fullPrice: 100, deadline: "December 15", eta: "Dec 10", pricePoints: [], freeShipMin: 2, bonusMin: 0, bonusText: "" },
   maxStickers: 14,                          // fallback; includes the name plate
   // Demo mode only (no orderEndpoint): codes the preview accepts. Live codes come from the Sheet.
   demoCodes: { FRIENDS25: { percent: 25 } },
