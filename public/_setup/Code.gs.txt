@@ -1,0 +1,387 @@
+/**
+ * "Your Year in Sports" — order backend (Google Apps Script).
+ * The Sheet is the single source of truth for price, shipping, discount codes and whether orders are open.
+ * The browser only ever sends WHAT was ordered; this script recomputes every price itself.
+ *
+ * Setup: see SETUP.md. Script property required: ADMIN_KEY (your admin password).
+ */
+var ORDERS = 'Orders', SETTINGS = 'Settings', CODES = 'Codes';
+var HEADERS = ['Order ID', 'Placed', 'Status', 'Paid at', 'Name on bottle', 'Year', 'Customer', 'Email', 'Phone', 'Shipping', 'Address',
+  'Pay method', 'Original price', 'Discount code', 'Discount', 'Price after discount', 'Shipping cost', 'Total due', 'Notes',
+  '# Stickers', '# Loose', 'Policies accepted', 'What to make', 'Design JSON',
+  'Cart ID', 'Bottle #', 'Kind', 'Gift token', 'Gift state', 'Gift message', 'Recipient name', 'Recipient email', 'Recipient phone', 'Price point'];
+var MAX_CART = 10;   // most bottles (own + gifts) in one order
+var STATUSES = ['Reserved', 'Payment pending', 'Paid', 'On sheet', 'Printed', 'Shipped', 'Cancelled'];
+var CLOSED_STATUSES = ['Shipped', 'Cancelled'];
+var DEFAULTS = [
+  ['PRICE', 100, 'Bottle + stickers, USD'],
+  ['SHIPPING_COST', 10, 'USD when customer picks "ship"'],
+  ['ORDERS_OPEN', 'TRUE', 'Set FALSE to pause new orders'],
+  ['CLOSED_MESSAGE', 'Orders are paused while I catch up. Check back soon!', 'Shown when paused'],
+  ['MAX_OPEN_ORDERS', 0, 'Auto-pause when this many orders are not yet Shipped/Cancelled. 0 = no limit'],
+  ['MAX_STICKERS', 14, 'Most stickers allowed on one bottle (including the name plate)'],
+  ['RESERVE_MODE', 'FALSE', 'TRUE = pre-order: people reserve now (no payment) and you ask for payment later'],
+  ['RESERVE_PRICE', 85, 'Early reserve price per bottle, USD (used while RESERVE_MODE is TRUE)'],
+  ['RESERVE_FULL_PRICE', 100, 'Regular price shown crossed out next to the reserve price'],
+  ['RESERVE_DEADLINE', '', 'Text shown as "until ...", e.g. December 20'],
+  ['RESERVE_PRICE_POINTS', '', 'Gut-check prices shown on the reserve form (comma separated, blank = hide)'],
+  ['FREE_SHIP_MIN', 2, 'Reserve mode: free shipping when an order has this many bottles. 0 = off'],
+  ['BONUS_MIN', 0, 'Reserve mode: optional bonus when an order has this many bottles. 0 = off'],
+  ['BONUS_TEXT', '', 'Reserve mode: what the bonus is'],
+  ['SITE_URL', '', 'Your live site address, e.g. https://yearinsports.example.com/  — needed so gift links can be put in emails']
+];
+
+/* ---------- small helpers ---------- */
+function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function key_() { return PropertiesService.getScriptProperties().getProperty('ADMIN_KEY'); }
+function ss_() { return SpreadsheetApp.getActiveSpreadsheet(); }
+function clean_(v, max) {
+  var s = String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max || 200);
+  return /^[=+\-@]/.test(s) ? "'" + s : s;            // block spreadsheet formula injection
+}
+function money_(n) { return Math.round(n * 100) / 100; }
+function truthy_(v) { return v === true || String(v).toUpperCase() === 'TRUE'; }
+
+function sheet_(name, headers) {
+  var ss = ss_(), sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    if (headers) { sh.appendRow(headers); sh.setFrozenRows(1); sh.getRange(1, 1, 1, headers.length).setFontWeight('bold'); }
+  }
+  return sh;
+}
+function settingsSheet_() {
+  var sh = ss_().getSheetByName(SETTINGS);
+  if (!sh) {
+    sh = sheet_(SETTINGS, ['Setting', 'Value', 'Notes']);
+    DEFAULTS.forEach(function (r) { sh.appendRow(r); });
+  }
+  return sh;
+}
+function codesSheet_() {
+  var sh = ss_().getSheetByName(CODES);
+  if (!sh) { sh = sheet_(CODES, ['Code', 'Percent off', 'Active', 'Expires (optional, YYYY-MM-DD)', 'Times used']); sh.appendRow(['FRIENDS25', 25, 'TRUE', '', 0]); }
+  return sh;
+}
+function getSettings_() {
+  var sh = settingsSheet_(), n = sh.getLastRow() - 1, out = {};
+  DEFAULTS.forEach(function (r) { out[r[0]] = r[1]; });
+  if (n > 0) sh.getRange(2, 1, n, 2).getValues().forEach(function (r) { if (r[0] !== '') out[String(r[0])] = r[1]; });
+  return {
+    price: Number(out.PRICE), shippingCost: Number(out.SHIPPING_COST), open: truthy_(out.ORDERS_OPEN),
+    closedMessage: String(out.CLOSED_MESSAGE), maxOpenOrders: Number(out.MAX_OPEN_ORDERS) || 0, maxStickers: Number(out.MAX_STICKERS) || 14,
+    siteUrl: String(out.SITE_URL || '').trim(),
+    reserve: truthy_(out.RESERVE_MODE), reservePrice: Number(out.RESERVE_PRICE) || Number(out.PRICE), reserveFull: Number(out.RESERVE_FULL_PRICE) || Number(out.PRICE), reserveDeadline: String(out.RESERVE_DEADLINE || '').trim(),
+    pricePoints: String(out.RESERVE_PRICE_POINTS || '').split(',').map(function (x) { return Number(String(x).trim()); }).filter(function (x) { return x > 0; }),
+    freeShipMin: Number(out.FREE_SHIP_MIN) || 0, bonusMin: Number(out.BONUS_MIN) || 0, bonusText: String(out.BONUS_TEXT || '').trim()
+  };
+}
+function setSetting_(name, value) {
+  var sh = settingsSheet_(), n = sh.getLastRow() - 1;
+  var names = n > 0 ? sh.getRange(2, 1, n, 1).getValues().map(function (r) { return String(r[0]); }) : [];
+  var i = names.indexOf(name);
+  if (i >= 0) sh.getRange(i + 2, 2).setValue(value); else sh.appendRow([name, value, '']);
+}
+function readCodes_() {
+  var sh = codesSheet_(), n = sh.getLastRow() - 1;
+  if (n < 1) return [];
+  return sh.getRange(2, 1, n, 5).getValues().map(function (r, i) {
+    return { row: i + 2, code: String(r[0]).trim().toUpperCase(), percent: Number(r[1]), active: truthy_(r[2]), expires: r[3] ? String(r[3]) : '', used: Number(r[4]) || 0 };
+  }).filter(function (c) { return c.code; });
+}
+function codeExpired_(c) {
+  if (!c.expires) return false;
+  var d = new Date(c.expires + (c.expires.length <= 10 ? 'T23:59:59' : ''));
+  return isNaN(d.getTime()) ? false : new Date() > d;
+}
+function lookupCode_(raw) {
+  var code = String(raw || '').trim().toUpperCase();
+  if (!code) return { ok: true, none: true };
+  var c = readCodes_().filter(function (x) { return x.code === code; })[0];
+  if (!c || !c.active || codeExpired_(c) || !(c.percent > 0 && c.percent <= 100)) return { ok: false, error: "That code isn't valid (or has expired)." };
+  return { ok: true, code: c.code, percent: c.percent, row: c.row };
+}
+function priceOrder_(settings, codeRes, shippingId, nOwn, nGift) {
+  var res = settings.reserve, unit = res ? settings.reservePrice : settings.price, pct = !res && codeRes && codeRes.percent ? codeRes.percent : 0, n = nOwn + nGift;
+  var freeShip = res && settings.freeShipMin > 0 && n >= settings.freeShipMin;
+  var unitDisc = money_(unit * pct / 100), unitAfter = money_(unit - unitDisc);
+  var shipOwn = !freeShip && shippingId === 'ship' && nOwn > 0 ? settings.shippingCost : 0;   // own bottles ship together, once
+  var shipGift = freeShip ? 0 : nGift * settings.shippingCost;                                   // each gift ships separately, paid up front
+  var ship = money_(shipOwn + shipGift);
+  return { unit: unit, count: n, original: money_(unit * n), code: pct ? codeRes.code : '', percent: pct, reserve: !!res, freeShip: !!freeShip, bonus: !!(res && settings.bonusMin > 0 && n >= settings.bonusMin), unitDiscount: unitDisc, unitAfter: unitAfter,
+    discount: money_(unitDisc * n), afterDiscount: money_(unitAfter * n), shipping: ship, shippingOwn: shipOwn, shippingGift: shipGift, total: money_(unitAfter * n + ship) };
+}
+function countStickers_(d) {
+  if (!d) return 0;
+  var n = 1;
+  (d.stats || []).forEach(function (s) { if (s.on && String(s.value || '').trim() !== '') n++; });
+  (d.customStats || []).forEach(function (s) { if (String(s.label || '').trim() && String(s.value || '').trim() !== '') n++; });
+  (d.races || []).forEach(function (r) { if (String(r.place || '').trim()) n++; });
+  (d.pills || []).forEach(function (p) { if (p.on) n++; });
+  // activities and milestones are emoji circles and don't count toward the limit
+  (d.customBadges || []).forEach(function (t) { if (String(t || '').trim()) n++; });
+  return n;
+}
+function openOrderCount_() {
+  var sh = ss_().getSheetByName(ORDERS); if (!sh || sh.getLastRow() < 2) return 0;
+  return sh.getRange(2, 3, sh.getLastRow() - 1, 1).getValues().filter(function (r) { return CLOSED_STATUSES.indexOf(r[0]) < 0; }).length;
+}
+function isOpen_(s) {
+  if (!s.open) return { open: false, message: s.closedMessage };
+  if (s.maxOpenOrders > 0 && openOrderCount_() >= s.maxOpenOrders) return { open: false, message: s.closedMessage };
+  return { open: true };
+}
+function publicConfig_() {
+  var s = getSettings_(), o = isOpen_(s);
+  return { ok: true, price: s.price, shipping: [{ id: 'pickup', price: 0 }, { id: 'ship', price: s.shippingCost }], open: o.open, closedMessage: o.message || '', maxStickers: s.maxStickers,
+    reserve: { on: s.reserve, price: s.reservePrice, fullPrice: s.reserveFull, deadline: s.reserveDeadline, pricePoints: s.pricePoints, freeShipMin: s.freeShipMin, bonusMin: s.bonusMin, bonusText: s.bonusText } };
+}
+
+/* ---------- admin auth with lockout ---------- */
+function checkKey_(k) {
+  var cache = CacheService.getScriptCache(), fails = Number(cache.get('adminfails') || 0);
+  if (fails >= 5) return { ok: false, error: 'Too many wrong attempts. Try again in 15 minutes.' };
+  if (!key_() || String(k || '') !== key_()) { cache.put('adminfails', String(fails + 1), 900); return { ok: false, error: 'Wrong admin key' }; }
+  cache.remove('adminfails');
+  return { ok: true };
+}
+
+/* ---------- order creation ---------- */
+function describe_(d) {
+  var L = [];
+  L.push('NAME PLATE: ' + (d.name || '') + ' ' + (d.year || ''));
+  L.push('STICKER COLORS: ' + (['signature', 'jewel', 'afterdark', 'classic'].indexOf(d.palette) >= 0 ? d.palette : 'signature'));
+  (d.stats || []).forEach(function (s) { if (s.on && String(s.value || '').trim() !== '') L.push(s.label + ': ' + s.value + (s.unit ? ' ' + s.unit : '')); });
+  (d.customStats || []).forEach(function (s) { if (String(s.label || '').trim() && String(s.value || '').trim() !== '') L.push(s.label + ': ' + s.value); });
+  (d.races || []).forEach(function (r) { if (String(r.place || '').trim()) L.push('RACE ' + r.dist + ' ' + r.place); });
+  (d.activities || []).forEach(function (p) { if (p.on) L.push('ACTIVITY ' + p.text); });
+  (d.milestones || []).forEach(function (p) { if (p.on) L.push('MILESTONE ' + p.text); });
+  (d.pills || []).forEach(function (p) { if (p.on) L.push('BADGE ' + p.text); });
+  (d.customBadges || []).forEach(function (t) { if (String(t || '').trim()) L.push('BADGE ' + t); });
+  return L.join('\n');
+}
+function newToken_() { return String(Utilities.getUuid()).replace(/-/g, ''); }
+function blankRow_() { var r = []; for (var i = 0; i < HEADERS.length; i++) r.push(''); return r; }
+function firstName_(n) { return String(n || '').trim().split(/\s+/)[0] || 'A friend'; }
+function giftLink_(settings, token) { return settings.siteUrl ? settings.siteUrl.replace(/[?#].*$/, '') + (/\/$/.test(settings.siteUrl.replace(/[?#].*$/, '')) ? '' : '/') + '?gift=' + token : ''; }
+
+function createOrder_(o) {
+  if (o.hp) return { ok: false, error: 'Invalid submission' };
+  var settings = getSettings_(), state = isOpen_(settings);
+  if (!state.open) return { ok: false, error: state.message || 'Orders are paused right now.', closed: true };
+  var email = clean_(o.email, 120).toLowerCase(), name = clean_(o.customerName, 80);
+  if (!name || !/^[^@\s']+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: 'Please add your name and a valid email.' };
+  if (!o.policiesAccepted) return { ok: false, error: 'Please confirm you have read the order policies.' };
+
+  // bottles for the buyer + gift bottles (new cart format), or a single bottle (older format)
+  var list = Array.isArray(o.bottles) ? o.bottles : (o.design ? [{ bottleName: o.bottleName, design: o.design, overflowCount: o.overflowCount }] : []);
+  var nGift = Math.floor(Number(o.gifts) || 0);
+  if (nGift < 0 || nGift > MAX_CART) return { ok: false, error: 'That is too many gift bottles for one order.' };
+  var nOwn = list.length;
+  if (nOwn + nGift < 1) return { ok: false, error: 'Add at least one bottle to your order.' };
+  if (nOwn + nGift > MAX_CART) return { ok: false, error: 'Up to ' + MAX_CART + ' bottles per order, please. For more, email me.' };
+  var bottles = [];
+  for (var i = 0; i < nOwn; i++) {
+    var bn = clean_(list[i].bottleName, 28), dz = list[i].design || {};
+    if (!bn) return { ok: false, error: 'Bottle ' + (i + 1) + ' needs a name.' };
+    var cnt = countStickers_(dz);
+    if (cnt > settings.maxStickers) return { ok: false, error: 'Bottle ' + (i + 1) + ' has ' + cnt + ' stickers; the most that fit is ' + settings.maxStickers + '. Please remove ' + (cnt - settings.maxStickers) + '.' };
+    bottles.push({ name: bn, design: dz, count: cnt, loose: clean_(list[i].overflowCount, 3) });
+  }
+  var shippingId = o.shippingId === 'ship' ? 'ship' : 'pickup';
+  var address = '';
+  if (shippingId === 'ship' && nOwn > 0 && !settings.reserve) {   // while reserving, the address is collected later with the stats
+    address = clean_(o.address, 250);
+    if (address.length < 10) return { ok: false, error: 'Please add your full shipping address.' };
+  }
+  if (settings.maxOpenOrders > 0 && openOrderCount_() + nOwn + nGift > settings.maxOpenOrders) {
+    var left = Math.max(0, settings.maxOpenOrders - openOrderCount_());
+    return { ok: false, error: left ? 'Only ' + left + ' spot' + (left === 1 ? '' : 's') + ' left right now. Please reduce your order.' : 'Orders are paused while I catch up.', closed: !left };
+  }
+  var cache = CacheService.getScriptCache(), rk = 'rl_' + email, seen = Number(cache.get(rk) || 0);
+  if (seen >= 5) return { ok: false, error: 'Too many orders from this email in the last hour. Please email me instead.' };
+  var codeRes = settings.reserve ? { ok: true, percent: 0 } : lookupCode_(o.code);
+  if (!codeRes.ok) return codeRes;
+  var p = priceOrder_(settings, codeRes, shippingId, nOwn, nGift);   // ← the ONLY prices that count; client numbers are ignored
+  var payMethod = ['venmo', 'zelle', 'paypal', 'cashapp'].indexOf(o.payMethod) >= 0 ? o.payMethod : 'venmo';
+  var giftMsg = nGift ? clean_(o.giftMessage, 240) : '';
+  var shipLabel = shippingId === 'ship' ? 'Ship (USPS)' : 'Local pickup';
+
+  var lock = LockService.getScriptLock(); lock.waitLock(15000);
+  var cartId, tokens = [], ids = [];
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var seq = Number(props.getProperty('ORDER_SEQ') || 1000) + 1; props.setProperty('ORDER_SEQ', String(seq)); cartId = 'YS-' + seq;
+    var sh = sheet_(ORDERS, HEADERS), now = new Date().toISOString(), k = 0, total = nOwn + nGift;
+    function put(row, id, kind, first) {
+      var r = blankRow_();
+      for (var c = 0; c < row.length; c++) r[c] = row[c];
+      r[0] = id; r[1] = now; r[2] = settings.reserve ? 'Reserved' : 'Payment pending'; r[HEADERS.indexOf('Price point')] = settings.reserve && first ? (settings.pricePoints.indexOf(Number(o.pricePoint)) >= 0 ? Number(o.pricePoint) : '') : ''; r[6] = name; r[7] = email; r[8] = clean_(o.phone, 30);
+      r[11] = payMethod; r[12] = p.unit; r[13] = p.code; r[14] = p.unitDiscount; r[15] = p.unitAfter; r[16] = first ? p.shipping : 0; r[17] = first ? p.total : '';
+      r[18] = first ? clean_(o.notes, 500) : ''; r[21] = 'Yes'; r[24] = cartId; r[25] = k + 1; r[26] = kind;
+      sh.appendRow(r); ids.push(id);
+    }
+    bottles.forEach(function (b) {
+      var id = total === 1 ? cartId : cartId + '-' + (k + 1), row = blankRow_();
+      row[4] = b.name; row[5] = clean_(b.design.year, 4); row[9] = shipLabel; row[10] = address; row[19] = b.count; row[20] = b.loose; row[22] = describe_(b.design); row[23] = JSON.stringify(b.design).slice(0, 45000);
+      put(row, id, 'Own', k === 0); k++;
+    });
+    for (var g = 0; g < nGift; g++) {
+      var tok = newToken_(), id2 = cartId + '-' + (k + 1), row2 = blankRow_();
+      var gf = (o.giftFriends && o.giftFriends[g]) || {}, gfName = clean_(gf.name, 40), gfContact = clean_(gf.contact, 60);
+      row2[4] = gfName ? '(gift for ' + gfName + ' — waiting for recipient)' : '(gift — waiting for recipient)';
+      if (gfName) row2[30] = gfName; if (gfContact) { if (gfContact.indexOf('@') > 0) row2[31] = gfContact; else row2[32] = gfContact; } row2[9] = 'Ship (USPS)'; row2[22] = 'GIFT — recipient has not entered their stats yet';
+      row2[27] = tok; row2[28] = 'Awaiting recipient'; row2[29] = giftMsg;
+      put(row2, id2, 'Gift', k === 0); k++; tokens.push({ token: tok, orderId: id2 });
+    }
+    if (codeRes.row) { var cs = codesSheet_(); cs.getRange(codeRes.row, 5).setValue((Number(cs.getRange(codeRes.row, 5).getValues()[0][0]) || 0) + 1); }
+  } finally { lock.releaseLock(); }
+  cache.put(rk, String(seen + 1), 3600);
+
+  var summary = bottles.map(function (b, i) { return 'BOTTLE ' + (i + 1) + ' — ' + b.name + '\n' + describe_(b.design); }).join('\n\n') + (nGift ? (bottles.length ? '\n\n' : '') + 'GIFT BOTTLES: ' + nGift + ' (recipients design their own)' + (o.giftFriends || []).slice(0, nGift).map(function (f, i) { return f && (f.name || f.contact) ? '\n  Gift ' + (i + 1) + ': ' + clean_(f.name, 40) + (f.contact ? ' (' + clean_(f.contact, 60) + ')' : '') : ''; }).join('') : '');
+  var priceLines = (p.count > 1 ? 'Bottles: ' + p.count + ' × $' + p.unit.toFixed(2) + ' = $' + p.original.toFixed(2) : 'Bottle: $' + p.original.toFixed(2)) +
+    (p.discount ? '\nDiscount (' + p.code + ', ' + p.percent + '%): -$' + p.discount.toFixed(2) : '') +
+    '\nShipping: ' + (p.shipping ? '$' + p.shipping.toFixed(2) + (nGift ? ' (incl. ' + nGift + ' gift shipment' + (nGift === 1 ? '' : 's') + ')' : '') : 'free (pickup)') + '\nTOTAL DUE: $' + p.total.toFixed(2);
+  var links = tokens.map(function (t, i) { var l = giftLink_(settings, t.token); return l ? 'Gift ' + (i + 1) + ': ' + l : ''; }).filter(Boolean);
+  var statusNow = settings.reserve ? 'Reserved' : 'Payment pending';
+  try {
+    if (settings.reserve) {
+      MailApp.sendEmail(email, 'You\'re on the list — Your Year in Sports ' + cartId,
+        'Thanks, ' + name + '! Your spot is reserved. Nothing has been charged.\n\nWhen Strava\'s Year in Sport is out I\'ll email or text you a link so you can add your stats and pay. Your reserve price is $' + p.unit.toFixed(2) + ' per bottle' + (settings.reserveDeadline ? ' (early price until ' + settings.reserveDeadline + ')' : '') + '.\n\n' + priceLines +
+        '\n\nYOUR RESERVATION\n' + summary + (links.length ? '\n\nGIFT LINKS (send each to the person it is for — they pick their own stats; they never see prices)\n' + links.join('\n') : '') +
+        '\n\nThis is a mockup-based design; your actual bottle will vary slightly.');
+    } else {
+      MailApp.sendEmail(email, 'Your Year in Sports order ' + cartId + ' — payment pending',
+        'Thanks, ' + name + '! Your order is submitted but NOT paid yet.\n\nTo finish: send $' + p.total.toFixed(2) + ' via ' + payMethod +
+        ' and put ' + cartId + ' in the payment note. I start your order once payment arrives and will email you then.\n\n' + priceLines +
+        '\n\nYOUR ORDER\n' + summary + (links.length ? '\n\nGIFT LINKS (send each to the person it is for — they pick their own stats; they never see prices)\n' + links.join('\n') : '') +
+        '\n\nThis is a mockup-based design; your actual bottle will vary slightly.');
+    }
+  } catch (e) {}
+  try {
+    MailApp.sendEmail(Session.getEffectiveUser().getEmail(), (settings.reserve ? 'New RESERVATION ' : 'New order ') + cartId + ' — ' + p.count + ' bottle' + (p.count === 1 ? '' : 's') + ' ($' + p.total.toFixed(2) + ')',
+      name + ' <' + email + '> ' + (settings.reserve ? 'reserved' : 'ordered') + '. Status: ' + statusNow + '.' + (settings.reserve && Number(o.pricePoint) ? ' Would pay: $' + Number(o.pricePoint) + '.' : '') + '\n' + priceLines + '\n\n' + summary);
+  } catch (e) {}
+  return { ok: true, orderId: cartId, orderIds: ids, status: statusNow, reserve: !!settings.reserve, pricing: p, summary: summary, gifts: tokens, emailed: true };
+}
+
+/* ---------- gifts ---------- */
+function findGiftRow_(token) {
+  token = String(token || '').replace(/[^a-f0-9]/gi, '');
+  if (token.length < 32) return null;
+  var sh = sheet_(ORDERS, HEADERS), n = sh.getLastRow() - 1; if (n < 1) return null;
+  var rows = sh.getRange(2, 1, n, HEADERS.length).getValues();
+  for (var i = 0; i < rows.length; i++) if (String(rows[i][27]) === token) return { index: i + 2, row: rows[i], sh: sh };
+  return null;
+}
+function giftInfo_(token) {
+  var f = findGiftRow_(token);
+  if (!f || f.row[2] === 'Cancelled') return { ok: false, error: "This gift link isn't valid. Ask the person who sent it for a new one." };
+  if (f.row[28] !== 'Awaiting recipient') return { ok: false, redeemed: true, error: 'This gift has already been set up — your design is in! If you need a change, reply to the email from the person who sent it.' };
+  return { ok: true, giver: firstName_(f.row[6]), message: String(f.row[29] || ''), maxStickers: getSettings_().maxStickers };   // never prices, emails or addresses
+}
+function redeemGift_(o) {
+  if (o.hp) return { ok: false, error: 'Invalid submission' };
+  var settings = getSettings_();
+  var email = clean_(o.email, 120).toLowerCase(), name = clean_(o.recipientName, 80), bottleName = clean_(o.bottleName, 28);
+  if (!name || !/^[^@\s']+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: 'Please add your name and a valid email.' };
+  if (!bottleName) return { ok: false, error: 'Please add the name for your bottle.' };
+  var address = clean_(o.address, 250);
+  if (address.length < 10) return { ok: false, error: 'Please add your full shipping address.' };
+  var design = o.design || {}, count = countStickers_(design);
+  if (count > settings.maxStickers) return { ok: false, error: 'That design has ' + count + ' stickers; the most that fit is ' + settings.maxStickers + '. Please remove ' + (count - settings.maxStickers) + '.' };
+  var cache = CacheService.getScriptCache(), tk = String(o.token || '').slice(0, 40), seen = Number(cache.get('gr_' + tk) || 0);
+  if (seen >= 8) return { ok: false, error: 'Too many tries. Please wait a bit and try again.' };
+  cache.put('gr_' + tk, String(seen + 1), 3600);
+  var giver, giverEmail, cartId, orderId, giftMsg;
+  var lock = LockService.getScriptLock(); lock.waitLock(15000);
+  try {
+    var f = findGiftRow_(o.token);                                   // re-checked inside the lock so a link can only be used once
+    if (!f || f.row[2] === 'Cancelled') return { ok: false, error: "This gift link isn't valid." };
+    if (f.row[28] !== 'Awaiting recipient') return { ok: false, redeemed: true, error: 'This gift has already been set up.' };
+    var r = f.index, sh = f.sh;
+    sh.getRange(r, 5).setValue(bottleName); sh.getRange(r, 6).setValue(clean_(design.year, 4)); sh.getRange(r, 11).setValue(address);
+    sh.getRange(r, 19).setValue(clean_(o.notes, 500)); sh.getRange(r, 20).setValue(count); sh.getRange(r, 21).setValue(clean_(o.overflowCount, 3));
+    sh.getRange(r, 23).setValue(describe_(design)); sh.getRange(r, 24).setValue(JSON.stringify(design).slice(0, 45000));
+    sh.getRange(r, 29).setValue('Designed'); sh.getRange(r, 30).setValue(f.row[29]);
+    sh.getRange(r, 31).setValue(name); sh.getRange(r, 32).setValue(email); sh.getRange(r, 33).setValue(clean_(o.phone, 30));
+    giver = f.row[6]; giverEmail = f.row[7]; cartId = f.row[24]; orderId = f.row[0]; giftMsg = f.row[29];
+  } finally { lock.releaseLock(); }
+  var summary = describe_(design);
+  try { MailApp.sendEmail(email, 'Your Year in Sports bottle — design received', 'Thanks, ' + name + '! Your design is in and ' + firstName_(giver) + "'s gift is on its way to being made. I'll email you when it ships.\n\nYOUR DESIGN\n" + summary + '\n\nThis is a mockup-based design; your actual bottle will vary slightly.'); } catch (e) {}
+  try { MailApp.sendEmail(giverEmail, 'Your gift was set up — ' + orderId, name + ' just entered their stats for the bottle you gave them. Nothing more for you to do!'); } catch (e) {}
+  try { MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'Gift designed — ' + orderId + ' (' + bottleName + ')', name + ' <' + email + '> designed the gift from ' + giver + ' (order ' + cartId + ').\n\n' + summary); } catch (e) {}
+  return { ok: true, orderId: orderId, summary: summary };
+}
+
+/* ---------- admin ---------- */
+function readOrders_() {
+  var sh = sheet_(ORDERS, HEADERS), n = sh.getLastRow() - 1;
+  if (n < 1) return [];
+  return sh.getRange(2, 1, n, HEADERS.length).getValues().map(function (r) {
+    return { orderId: r[0], createdAt: r[1], status: r[2], paidAt: r[3], bottleName: r[4], year: r[5], customerName: r[6], email: r[7], phone: r[8],
+      shippingLabel: r[9], address: r[10], payMethod: r[11], originalPrice: r[12], code: r[13], discount: r[14], afterDiscount: r[15],
+      shippingCost: r[16], total: r[17], notes: r[18], pricePoint: r[HEADERS.indexOf('Price point')], stickerCount: r[19], overflowCount: r[20], stickerSummary: r[22], design: r[23],
+      cartId: r[24] || r[0], kind: r[26] || 'Own', giftToken: r[27], giftState: r[28], giftMessage: r[29], recipientName: r[30], recipientEmail: r[31], recipientPhone: r[32] };
+  });
+}
+function adminState_() {
+  return { ok: true, orders: readOrders_(), settings: getSettings_(), codes: readCodes_().map(function (c) { return { code: c.code, percent: c.percent, active: c.active, expires: c.expires, used: c.used }; }),
+    openCount: openOrderCount_(), statuses: STATUSES };
+}
+function setStatus_(ids, status) {
+  if (STATUSES.indexOf(status) < 0) return { ok: false, error: 'Bad status' };
+  var sh = sheet_(ORDERS, HEADERS), n = sh.getLastRow() - 1; if (n < 1) return { ok: true };
+  var all = sh.getRange(2, 1, n, 25).getValues(), col = all.map(function (r) { return r[0]; });
+  var carts = {};
+  if (status === 'Paid') ids.forEach(function (id) { var i = col.indexOf(id); if (i >= 0) carts[all[i][24] || all[i][0]] = true; });   // one payment covers every bottle in the order
+  all.forEach(function (r, i) {
+    var hit = ids.indexOf(r[0]) >= 0 || (status === 'Paid' && carts[r[24] || r[0]] && (r[2] === 'Payment pending' || r[2] === 'Reserved'));
+    if (!hit) return;
+    sh.getRange(i + 2, 3).setValue(status);
+    if (status === 'Paid') sh.getRange(i + 2, 4).setValue(new Date().toISOString());
+  });
+  return { ok: true };
+}
+function saveCode_(c) {
+  var code = String(c.code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
+  var pct = Number(c.percent);
+  if (!code || !(pct > 0 && pct <= 100)) return { ok: false, error: 'Code needs letters/numbers and a percent between 1 and 100.' };
+  var sh = codesSheet_(), existing = readCodes_().filter(function (x) { return x.code === code; })[0];
+  var row = [code, pct, c.active ? 'TRUE' : 'FALSE', clean_(c.expires, 20)];
+  if (existing) sh.getRange(existing.row, 1, 1, 4).setValues([row]); else sh.appendRow(row.concat([0]));
+  return { ok: true };
+}
+
+/* ---------- web endpoints ---------- */
+function doPost(e) {
+  try {
+    var body = JSON.parse(e.postData.contents);
+    if (body.action === 'order') return json_(createOrder_(body.order || {}));
+    if (body.action === 'redeem') return json_(redeemGift_(body.gift || {}));
+    var auth = checkKey_(body.key); if (!auth.ok) return json_(auth);
+    switch (body.action) {
+      case 'admin_state': return json_(adminState_());
+      case 'status': return json_(setStatus_(body.orderIds || [], body.status));
+      case 'set_setting':
+        if (['ORDERS_OPEN', 'MAX_OPEN_ORDERS', 'MAX_STICKERS', 'PRICE', 'SHIPPING_COST', 'CLOSED_MESSAGE', 'SITE_URL', 'RESERVE_MODE', 'RESERVE_PRICE', 'RESERVE_FULL_PRICE', 'RESERVE_DEADLINE', 'RESERVE_PRICE_POINTS', 'FREE_SHIP_MIN', 'BONUS_MIN', 'BONUS_TEXT'].indexOf(body.name) < 0) return json_({ ok: false, error: 'Unknown setting' });
+        setSetting_(body.name, body.value); return json_({ ok: true });
+      case 'save_code': return json_(saveCode_(body.code || {}));
+    }
+    return json_({ ok: false, error: 'Unknown action' });
+  } catch (err) { return json_({ ok: false, error: 'Server error' }); }
+}
+function doGet(e) {
+  var a = (e && e.parameter && e.parameter.action) || '';
+  if (a === 'config') return json_(publicConfig_());
+  if (a === 'gift') return json_(giftInfo_(e.parameter.token));
+  if (a === 'code') { var r = lookupCode_(e.parameter.code); return json_(r.none ? { ok: false, error: 'Enter a code' } : r.ok ? { ok: true, code: r.code, percent: r.percent } : r); }
+  return json_({ ok: true, service: 'your-year-in-sports orders' });   // no customer data is ever returned by GET
+}
+
+/** Run once from the Apps Script editor to create the tabs and confirm everything is wired up. */
+function setupAndTest() {
+  settingsSheet_(); codesSheet_(); sheet_(ORDERS, HEADERS);
+  Logger.log('ADMIN_KEY set: ' + !!key_());
+  Logger.log('Config: ' + JSON.stringify(publicConfig_()));
+}
