@@ -252,22 +252,23 @@ export function drawSticker(ctx, it) {
 }
 
 /* ---------- bottle layout ---------- */
+// Grouped order: milestones/activities (emoji circles), then stats, then races, then word blocks (clubs, badges, seals).
+// Each group stays together, so races stack in one column and the word blocks sit side by side.
 function interleave(list) {
-  const groups = ['stat', 'race', 'seal', 'pill', 'oval', 'dots'].map((t) => list.filter((i) => i.type === t));
-  const out = [];
-  while (groups.some((g) => g.length)) groups.forEach((g) => g.length && out.push(g.shift()));
-  return out;
+  const rank = { dots: 0, stat: 1, race: 2, seal: 3, oval: 3, pill: 3 };
+  return list.map((it, i) => [it, i]).sort((a, b) => (rank[a[0].type] ?? 4) - (rank[b[0].type] ?? 4) || a[1] - b[1]).map((x) => x[0]);
 }
 
 function pack(hero, rest, k) {
   const C = BOTTLE.circ, colW = C / 4, gap = 0.14;
-  const offs = [0, 1, -1, 2].slice(0, k);
+  const offs = [0, 1, 2, -1].slice(0, k);   // left to right after the name plate: 0, +1, +2, then the column that wraps around to its left
   const cols = offs.map((o) => ({ x: o * colW, items: [], h: 0 }));
   cols[0].items.push(hero); cols[0].h = hero.h + gap;
+  const total = rest.reduce((a, i) => a + i.h + gap, 0) + cols[0].h, target = total / k;
+  let ci = 0;
   rest.forEach((it) => {
-    let c = cols[0];
-    cols.forEach((cc) => { if (cc.h < c.h - 1e-6) c = cc; });
-    c.items.push(it); c.h += it.h + gap;
+    while (ci < cols.length - 1 && cols[ci].h + (it.h + gap) / 2 > target + 1e-6) ci++;
+    cols[ci].items.push(it); cols[ci].h += it.h + gap;
   });
   const maxH = Math.max(...cols.map((c) => c.h - gap));
   return { cols, maxH, colW, gap };
@@ -318,6 +319,13 @@ export function seamShift(layout) {
     if (ok) { if (!run) from = k; run++; } else { if (run > best.len) best = { len: run, mid: (((start < 0 ? 0 : start) + from + run / 2) % N) }; run = 0; }
   }
   return -((best.mid / N) * C);   // moves the middle of the gap to x = 0
+}
+
+/** Shift that puts the left edge of the name plate at the left edge of the picture, so the loop breaks after the last full sticker. */
+export function heroShift(layout, margin = 0.2) {
+  const h = layout.placements.find((p) => p.item.type === 'hero');
+  if (!h) return seamShift(layout);
+  return margin - (h.x - (h.item.w * h.scale) / 2);
 }
 
 export function renderBand(canvas, layout, ppi, { shiftHalf = false, shift: shiftIn = null, bg = null } = {}) {

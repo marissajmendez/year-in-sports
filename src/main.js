@@ -1,4 +1,4 @@
-import { buildItems, stickerCount, layoutBottle, renderBand, ensureFonts, setHeroImage, seamShift, PALETTES, DEFAULT_PALETTE } from './stickers.js';
+import { buildItems, stickerCount, layoutBottle, renderBand, ensureFonts, setHeroImage, seamShift, heroShift, PALETTES, DEFAULT_PALETTE } from './stickers.js';
 import { createBottle } from './bottle.js';
 
 const CFG = Object.assign({ price: 100, shipping: [], pay: {}, orderEndpoint: '', maxStickers: 14, demoCodes: {}, productionBusinessDays: 10, shippingDays: '', reserve: { on: false } }, window.BOTTLE_CONFIG || {});
@@ -64,7 +64,7 @@ let bottle, layout, queued = false;
 const count = () => (layout ? layout.placements.filter((p) => p.item.type !== 'dots').length + layout.overflow.filter((i) => i.type !== 'dots').length : 0);
 
 function drawFlat() {
-  renderBand(flat, layout, 170, { shift: seamShift(layout) });   // the dashed line lands in white space, not on a sticker
+  renderBand(flat, layout, 170, { shift: heroShift(layout) });   // the dashed line lands in white space, not on a sticker
 }
 // Flat view is static; a soft window drifts across it in step with the bottle's spin.
 (() => {
@@ -379,13 +379,13 @@ $('#orderForm').addEventListener('submit', async (e) => {
   if (!live.reserve.on && !$('#agree').checked) return fail('Please tick the box to confirm you have reviewed the policies.');
   if (!live.reserve.on && $('#code').value.trim() && !applied) return fail('Press Apply to check your discount code, or clear it.');
 
-  // while reserving, the sample numbers are NOT saved: only name, colors, races and extras. Real stats come later.
-  const forOrder = (d) => { const x = JSON.parse(JSON.stringify(d)); if (live.reserve.on) { x.stats.forEach((t) => { t.on = false; t.value = ''; }); x.customStats = []; } return x; };
+  // while reserving, the sample numbers are NOT saved: stats that are switched on are kept as TBD. Real stats come later.
+  const forOrder = (d) => { const x = JSON.parse(JSON.stringify(d)); if (live.reserve.on) { x.stats.forEach((t) => { if (t.on) { t.value = 'TBD'; t.unit = ''; } }); x.customStats = []; } return x; };
   const list = cart.bottles.map((b) => ({ bottleName: b.name, design: forOrder(b.design) }));
   if (state.name.trim()) list.push({ bottleName: state.name.trim(), design: forOrder(state) });
   list.forEach((b) => (b.overflowCount = layoutBottle(buildItems(b.design)).overflow.length));
   // a small picture of each design, emailed back to the customer as a keepsake
-  const previews = list.map((b) => { try { const lay = layoutBottle(buildItems(b.design)), c = document.createElement('canvas'); renderBand(c, lay, 80, { shift: seamShift(lay), bg: '#ffffff' }); return c.toDataURL('image/jpeg', 0.82); } catch (e) { return ''; } });
+  const previews = list.map((b) => { try { const lay = layoutBottle(buildItems(b.design)), c = document.createElement('canvas'); renderBand(c, lay, 80, { shift: heroShift(lay), bg: '#ffffff' }); return c.toDataURL('image/jpeg', 0.82); } catch (e) { return ''; } });
   const payload = {
     previews, bottles: list, gifts: nGift, giftMessage: nGift && !live.reserve.on ? v('#giftMessage') : '',  customerName: v('#cName'), email: v('#cEmail'), phone: v('#cPhone'),
     shippingId: sh, address: sh === 'pickup' || live.reserve.on ? '' : `${v('#aStreet')}, ${v('#aCity')}, ${v('#aState').toUpperCase()} ${v('#aZip')}`,

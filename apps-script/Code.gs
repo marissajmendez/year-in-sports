@@ -28,6 +28,8 @@ var DEFAULTS = [
   ['FREE_SHIP_MIN', 2, 'Reserve mode: free shipping when an order has this many bottles. 0 = off'],
   ['BONUS_MIN', 0, 'Reserve mode: optional bonus when an order has this many bottles. 0 = off'],
   ['BONUS_TEXT', '', 'Reserve mode: what the bonus is'],
+  ['RESERVE_ETA', 'December 10', 'Reserve mode: when Strava\'s Year in Sport is expected, shown in emails'],
+  ['CONTACT_PHONE', '', 'Shown in emails so customers can text questions (blank = hidden)'],
   ['SITE_URL', '', 'Your live site address, e.g. https://yearinsports.example.com/  — needed so gift links can be put in emails']
 ];
 
@@ -70,7 +72,7 @@ function getSettings_() {
   return {
     price: Number(out.PRICE), shippingCost: Number(out.SHIPPING_COST), open: truthy_(out.ORDERS_OPEN),
     closedMessage: String(out.CLOSED_MESSAGE), maxOpenOrders: Number(out.MAX_OPEN_ORDERS) || 0, maxStickers: Number(out.MAX_STICKERS) || 14,
-    siteUrl: String(out.SITE_URL || '').trim(),
+    siteUrl: String(out.SITE_URL || '').trim(), reserveEta: String(out.RESERVE_ETA || '').trim(), contactPhone: String(out.CONTACT_PHONE || '').trim(),
     reserve: truthy_(out.RESERVE_MODE), reservePrice: Number(out.RESERVE_PRICE) || Number(out.PRICE), reserveFull: Number(out.RESERVE_FULL_PRICE) || Number(out.PRICE), reserveDeadline: dateText_(out.RESERVE_DEADLINE),
     pricePoints: String(out.RESERVE_PRICE_POINTS || '').split(',').map(function (x) { return Number(String(x).trim()); }).filter(function (x) { return x > 0; }),
     freeShipMin: Number(out.FREE_SHIP_MIN) || 0, bonusMin: Number(out.BONUS_MIN) || 0, bonusText: String(out.BONUS_TEXT || '').trim()
@@ -160,20 +162,34 @@ function describe_(d) {
   (d.customBadges || []).forEach(function (t) { if (String(t || '').trim()) L.push('BADGE ' + t); });
   return L.join('\n');
 }
+function nice_(l) {
+  var cap = function (x) { return x.charAt(0).toUpperCase() + x.slice(1); }, i = l.indexOf(': ');
+  if (i > 0 && l.slice(0, i) === l.slice(0, i).toUpperCase()) return cap(l.slice(0, i).toLowerCase()) + l.slice(i);
+  var m = /^(RACE|ACTIVITY|MILESTONE|BADGE) (.*)$/.exec(l);
+  return m ? cap(m[1].toLowerCase()) + ': ' + m[2] : l;
+}
+function bullets_(t) { return String(t).split('\n').filter(Boolean).map(function (l) { return '- ' + l; }).join('\n'); }
 function dateText_(v) {
   if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'MMMM d');
   return String(v || '').trim();
 }
 function esc_(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
-// Email with real paragraphs (no forced line breaks). images: [{ label, blob }] shown under the text as inline pictures.
+// Email with real HTML: "## " headings, "- " bullets, "[[img N]]" places picture N, blank lines split paragraphs.
 function mail_(to, subject, text, images) {
-  var html = String(text).split(/\n\n+/).map(function (par) { return '<p style="margin:0 0 14px">' + esc_(par).replace(/\n/g, '<br>') + '</p>'; }).join('');
-  var inline = {};
-  (images || []).forEach(function (im, i) {
-    inline['b' + i] = im.blob;
-    html += '<p style="margin:18px 0 6px"><b>' + esc_(im.label) + '</b></p><img src="cid:b' + i + '" style="max-width:100%;width:560px;border:1px solid #ddd;border-radius:8px" alt="Mockup">';
+  var inline = {}, used = {}, html = '', list = false;
+  function imgTag(i) { var im = (images || [])[i]; if (!im) return ''; inline['b' + i] = im.blob; used[i] = 1; return '<img src="cid:b' + i + '" style="display:block;max-width:100%;width:560px;border:1px solid #ddd;border-radius:8px;margin:8px 0" alt="Mockup">'; }
+  String(text).split('\n').forEach(function (ln) {
+    var m;
+    if ((m = /^- (.*)$/.exec(ln))) { if (!list) { html += '<ul style="margin:0 0 14px;padding-left:22px">'; list = true; } html += '<li style="margin:0 0 4px">' + esc_(m[1]) + '</li>'; return; }
+    if (list) { html += '</ul>'; list = false; }
+    if ((m = /^## (.*)$/.exec(ln))) html += '<h3 style="margin:18px 0 6px;font-size:16px">' + esc_(m[1]) + '</h3>';
+    else if ((m = /^\[\[img (\d+)\]\]$/.exec(ln))) html += imgTag(Number(m[1]));
+    else if (ln.trim() !== '') html += '<p style="margin:0 0 12px">' + esc_(ln) + '</p>';
   });
-  var opts = { to: to, subject: subject, body: text, htmlBody: '<div style="font:15px/1.5 Arial,sans-serif;color:#222;max-width:600px">' + html + '</div>' };
+  if (list) html += '</ul>';
+  (images || []).forEach(function (im, i) { if (!used[i]) html += '<p style="margin:14px 0 4px"><b>' + esc_(im.label) + '</b></p>' + imgTag(i); });
+  var plain = String(text).replace(/^\[\[img \d+\]\]\n?/gm, '').replace(/^## /gm, '').replace(/^- /gm, '• ');
+  var opts = { to: to, subject: subject, body: plain, htmlBody: '<div style="font:15px/1.5 Arial,sans-serif;color:#222;max-width:600px">' + html + '</div>' };
   if (images && images.length) opts.inlineImages = inline;
   MailApp.sendEmail(opts);
 }
@@ -183,7 +199,7 @@ function previews_(o, bottles) {
   for (var i = 0; i < bottles.length && i < arr.length && i < MAX_CART; i++) {
     var m = /^data:image\/(png|jpeg);base64,([A-Za-z0-9+\/=]+)$/.exec(String(arr[i] || ''));
     if (!m || m[2].length > 900000) continue;
-    try { out.push({ label: 'Mockup · ' + bottles[i].name, blob: Utilities.newBlob(Utilities.base64Decode(m[2]), 'image/' + m[1], 'mockup-' + (i + 1) + '.' + (m[1] === 'jpeg' ? 'jpg' : 'png')) }); } catch (e) {}
+    try { out[i] = ({ label: 'Mockup · ' + bottles[i].name, blob: Utilities.newBlob(Utilities.base64Decode(m[2]), 'image/' + m[1], 'mockup-' + (i + 1) + '.' + (m[1] === 'jpeg' ? 'jpg' : 'png')) }); } catch (e) {}
   }
   return out;
 }
@@ -268,16 +284,28 @@ function createOrder_(o) {
   var summary = bottles.map(function (b, i) { return 'BOTTLE ' + (i + 1) + ' — ' + b.name + '\n' + describe_(b.design); }).join('\n\n') + (nGift ? (bottles.length ? '\n\n' : '') + 'GIFT BOTTLES: ' + nGift + ' (recipients design their own)' + (o.giftFriends || []).slice(0, nGift).map(function (f, i) { return f && (f.name || f.contact) ? '\n  Gift ' + (i + 1) + ': ' + clean_(f.name, 40) + (f.contact ? ' (' + clean_(f.contact, 60) + ')' : '') : ''; }).join('') : '');
   var priceLines = (p.count > 1 ? 'Bottles: ' + p.count + ' × $' + p.unit.toFixed(2) + ' = $' + p.original.toFixed(2) : 'Bottle: $' + p.original.toFixed(2)) +
     (p.discount ? '\nDiscount (' + p.code + ', ' + p.percent + '%): -$' + p.discount.toFixed(2) : '') +
-    '\nShipping: ' + (p.shipping ? '$' + p.shipping.toFixed(2) + (nGift ? ' (incl. ' + nGift + ' gift shipment' + (nGift === 1 ? '' : 's') + ')' : '') : 'free (pickup)') + '\nTOTAL DUE: $' + p.total.toFixed(2);
+    '\nShipping: ' + (p.shipping ? '$' + p.shipping.toFixed(2) + (nGift ? ' (incl. ' + nGift + ' gift shipment' + (nGift === 1 ? '' : 's') + ')' : '')   : (settings.reserve ? 'free' : 'free (pickup)')) + '\nTOTAL DUE: $' + p.total.toFixed(2);
   var links = tokens.map(function (t, i) { var l = giftLink_(settings, t.token); return l ? 'Gift ' + (i + 1) + ': ' + l : ''; }).filter(Boolean);
   var statusNow = settings.reserve ? 'Reserved' : 'Payment pending';
   var pics = previews_(o, bottles);
   try {
     if (settings.reserve) {
+      var eta = settings.reserveEta || 'December 10';
+      var ask = settings.contactPhone ? 'Reply to this email or text Marissa at ' + settings.contactPhone + '.' : 'Reply to this email.';
+      var perBottle = bottles.map(function (b, i) {
+        return '## Bottle ' + (i + 1) + ' · ' + b.name + '\n' + bullets_(describe_(b.design).split('\n').map(nice_).join('\n')) +
+          (pics[i] ? '\n[[img ' + i + ']]\nThis is a mockup based on your design. Your actual bottle will vary slightly.' : '');
+      }).join('\n\n');
       mail_(email, 'You\'re on the list — Your Year in Sports ' + cartId,
-        'Thanks, ' + name + '! Your spot is reserved. Nothing has been charged.\n\nWhen Strava\'s Year in Sport is out, you will get an email or text with a link to add your stats and pay. Your reserve price is $' + p.unit.toFixed(2) + ' per bottle' + (settings.reserveDeadline ? ' (early price until ' + settings.reserveDeadline + ')' : '') + '.\n\n' + priceLines +
-        '\n\nYOUR RESERVATION\n' + summary + (links.length ? '\n\nGIFT LINKS (send each to the person it is for — they pick their own stats; they never see prices)\n' + links.join('\n') : '') +
-        '\n\nThis is a mockup-based design; your actual bottle will vary slightly.', pics);
+        'Thanks, ' + name + '! Your spot is reserved. Nothing has been charged.' +
+        '\n\n## What happens next\n- ' + eta + ': Strava\'s Year in Sport is out. You will get an email or text with a link to add your stats and pay.' +
+        '\n- Early reserve price: $' + p.unit.toFixed(2) + ' per bottle' + (settings.reserveDeadline ? ' (until ' + settings.reserveDeadline + ')' : '') + '.' +
+        '\n- Your bottle ships about 3 weeks after you pay.' +
+        '\n\n## Your estimate\n' + bullets_(priceLines.replace('TOTAL DUE:', 'Estimated total (nothing due yet):')) +
+        (perBottle ? '\n\n' + perBottle : '') +
+        (nGift ? '\n\n## Gift bottles\n- ' + nGift + ' gift bottle' + (nGift === 1 ? '' : 's') + ' reserved. On ' + eta + ', add your friend' + (nGift === 1 ? '\'s' : 's\'') + ' details and choose delivery for each gift.' : '') +
+        (links.length ? '\n\n## Gift links\n' + bullets_(links.join('\n')) : '') +
+        '\n\n## Questions or comments?\n💬 ' + ask, pics);
     } else {
       mail_(email, 'Your Year in Sports order ' + cartId + ' — payment pending',
         'Thanks, ' + name + '! Your order is submitted but NOT paid yet.\n\nTo finish: send $' + p.total.toFixed(2) + ' via ' + payMethod +
@@ -392,7 +420,7 @@ function doPost(e) {
       case 'admin_state': return json_(adminState_());
       case 'status': return json_(setStatus_(body.orderIds || [], body.status));
       case 'set_setting':
-        if (['ORDERS_OPEN', 'MAX_OPEN_ORDERS', 'MAX_STICKERS', 'PRICE', 'SHIPPING_COST', 'CLOSED_MESSAGE', 'SITE_URL', 'RESERVE_MODE', 'RESERVE_PRICE', 'RESERVE_FULL_PRICE', 'RESERVE_DEADLINE', 'RESERVE_PRICE_POINTS', 'FREE_SHIP_MIN', 'BONUS_MIN', 'BONUS_TEXT'].indexOf(body.name) < 0) return json_({ ok: false, error: 'Unknown setting' });
+        if (['ORDERS_OPEN', 'MAX_OPEN_ORDERS', 'MAX_STICKERS', 'PRICE', 'SHIPPING_COST', 'CLOSED_MESSAGE', 'SITE_URL', 'RESERVE_MODE', 'RESERVE_PRICE', 'RESERVE_FULL_PRICE', 'RESERVE_DEADLINE', 'RESERVE_ETA', 'CONTACT_PHONE', 'RESERVE_PRICE_POINTS', 'FREE_SHIP_MIN', 'BONUS_MIN', 'BONUS_TEXT'].indexOf(body.name) < 0) return json_({ ok: false, error: 'Unknown setting' });
         setSetting_(body.name, body.value); return json_({ ok: true });
       case 'save_code': return json_(saveCode_(body.code || {}));
     }
