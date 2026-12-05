@@ -515,8 +515,9 @@ function showDone(o) {
     const R = RES();
     $('#stepOneT').textContent = 'Order reserved ✅';
     $('#stepOneS').innerHTML = `Your spot is saved at ${money(p.unit)} a bottle.<br>Nothing has been charged.`;
-    $('#stepNowT').innerHTML = `Add your stats and pay${R.eta ? ` <span class="eta-g">· expected ${esc(R.eta)}</span>` : ''}`;
-    $('#stepPay').textContent = "When Strava's Year in Sport is out, you'll get an email or text to add your stats and pay. Strava keeps updating through Dec 31, so you can also wait for your full year.";
+    const late = /after dec 31/i.test(($('#statsTiming') || {}).value || '');
+    $('#stepNowT').innerHTML = late ? `Share your stats and pay <span class="eta-g">· December 31</span>` : `Add your stats and pay${R.eta ? ` <span class="eta-g">· expected ${esc(R.eta)}</span>` : ''}`;
+    $('#stepPay').textContent = late ? "Your year wraps up December 31. Right after, you'll get an email or text to share your stats and pay." : "When Strava's Year in Sport is out, you'll get an email or text to add your stats and pay. Strava keeps updating through Dec 31, so you can also wait for your full year.";
     $('#stepNextT').textContent = 'Your bottle goes into production'; $('#stepNextS').textContent = 'It ships within about 3 weeks of payment.';
   } else {
     $('#stepOneT').textContent = 'Order submitted'; $('#stepOneS').textContent = 'Got it. Details are saved.';
@@ -547,7 +548,7 @@ function showDone(o) {
   if (p.discount) lines.push(`Discount (${p.code}, ${p.percent}%): −${money(p.discount)}`);
   lines.push(`Shipping: ${p.shipping ? money(p.shipping) : 'free'}`, rsv ? `ESTIMATED TOTAL (nothing due yet): ${money(p.total)}` : `TOTAL DUE: ${money(p.total)}`);
   $('#summary').textContent = lines.join('\n');
-  $('#turn').textContent = (o.demo ? 'Demo mode: this order is saved only in this browser. ' : 'A copy of this summary was emailed to you. ') + (rsv ? "You'll get an email or text when it's time to add your stats and pay." : 'I start your order once payment arrives. This is just a mockup — your actual bottle will vary slightly.');
+  $('#turn').textContent = (o.demo ? '' : 'A copy of this summary was emailed to you. ') + (rsv ? "You'll get an email or text when it's time to add your stats and pay." : 'Your order starts once payment arrives. This is just a mockup, so your actual bottle will vary slightly.');
   $('#done').hidden = false;
 }
 $('#doneClose').onclick = () => ($('#done').hidden = true);
