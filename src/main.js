@@ -384,8 +384,10 @@ $('#orderForm').addEventListener('submit', async (e) => {
   const list = cart.bottles.map((b) => ({ bottleName: b.name, design: forOrder(b.design) }));
   if (state.name.trim()) list.push({ bottleName: state.name.trim(), design: forOrder(state) });
   list.forEach((b) => (b.overflowCount = layoutBottle(buildItems(b.design)).overflow.length));
+  // a small picture of each design, emailed back to the customer as a keepsake
+  const previews = list.map((b) => { try { const lay = layoutBottle(buildItems(b.design)), c = document.createElement('canvas'); renderBand(c, lay, 80, { shift: seamShift(lay), bg: '#ffffff' }); return c.toDataURL('image/jpeg', 0.82); } catch (e) { return ''; } });
   const payload = {
-    bottles: list, gifts: nGift, giftMessage: nGift && !live.reserve.on ? v('#giftMessage') : '',  customerName: v('#cName'), email: v('#cEmail'), phone: v('#cPhone'),
+    previews, bottles: list, gifts: nGift, giftMessage: nGift && !live.reserve.on ? v('#giftMessage') : '',  customerName: v('#cName'), email: v('#cEmail'), phone: v('#cPhone'),
     shippingId: sh, address: sh === 'pickup' || live.reserve.on ? '' : `${v('#aStreet')}, ${v('#aCity')}, ${v('#aState').toUpperCase()} ${v('#aZip')}`,
     payMethod: $('#payMethod').value, code: !live.reserve.on && applied ? applied.code : '', reserve: !!live.reserve.on, pricePoint: live.reserve.on ? Number((document.querySelector('input[name=pp]:checked') || {}).value) || 0 : 0, notes: v('#notes'), policiesAccepted: true, hp: '',
   };

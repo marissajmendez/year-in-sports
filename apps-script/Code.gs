@@ -71,7 +71,7 @@ function getSettings_() {
     price: Number(out.PRICE), shippingCost: Number(out.SHIPPING_COST), open: truthy_(out.ORDERS_OPEN),
     closedMessage: String(out.CLOSED_MESSAGE), maxOpenOrders: Number(out.MAX_OPEN_ORDERS) || 0, maxStickers: Number(out.MAX_STICKERS) || 14,
     siteUrl: String(out.SITE_URL || '').trim(),
-    reserve: truthy_(out.RESERVE_MODE), reservePrice: Number(out.RESERVE_PRICE) || Number(out.PRICE), reserveFull: Number(out.RESERVE_FULL_PRICE) || Number(out.PRICE), reserveDeadline: String(out.RESERVE_DEADLINE || '').trim(),
+    reserve: truthy_(out.RESERVE_MODE), reservePrice: Number(out.RESERVE_PRICE) || Number(out.PRICE), reserveFull: Number(out.RESERVE_FULL_PRICE) || Number(out.PRICE), reserveDeadline: dateText_(out.RESERVE_DEADLINE),
     pricePoints: String(out.RESERVE_PRICE_POINTS || '').split(',').map(function (x) { return Number(String(x).trim()); }).filter(function (x) { return x > 0; }),
     freeShipMin: Number(out.FREE_SHIP_MIN) || 0, bonusMin: Number(out.BONUS_MIN) || 0, bonusText: String(out.BONUS_TEXT || '').trim()
   };
@@ -160,6 +160,33 @@ function describe_(d) {
   (d.customBadges || []).forEach(function (t) { if (String(t || '').trim()) L.push('BADGE ' + t); });
   return L.join('\n');
 }
+function dateText_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'MMMM d');
+  return String(v || '').trim();
+}
+function esc_(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+// Email with real paragraphs (no forced line breaks). images: [{ label, blob }] shown under the text as inline pictures.
+function mail_(to, subject, text, images) {
+  var html = String(text).split(/\n\n+/).map(function (par) { return '<p style="margin:0 0 14px">' + esc_(par).replace(/\n/g, '<br>') + '</p>'; }).join('');
+  var inline = {};
+  (images || []).forEach(function (im, i) {
+    inline['b' + i] = im.blob;
+    html += '<p style="margin:18px 0 6px"><b>' + esc_(im.label) + '</b></p><img src="cid:b' + i + '" style="max-width:100%;width:560px;border:1px solid #ddd;border-radius:8px" alt="Mockup">';
+  });
+  var opts = { to: to, subject: subject, body: text, htmlBody: '<div style="font:15px/1.5 Arial,sans-serif;color:#222;max-width:600px">' + html + '</div>' };
+  if (images && images.length) opts.inlineImages = inline;
+  MailApp.sendEmail(opts);
+}
+// Mockup pictures sent by the site (data URLs), checked and turned into image blobs.
+function previews_(o, bottles) {
+  var out = [], arr = Array.isArray(o.previews) ? o.previews : [];
+  for (var i = 0; i < bottles.length && i < arr.length && i < MAX_CART; i++) {
+    var m = /^data:image\/(png|jpeg);base64,([A-Za-z0-9+\/=]+)$/.exec(String(arr[i] || ''));
+    if (!m || m[2].length > 900000) continue;
+    try { out.push({ label: 'Mockup · ' + bottles[i].name, blob: Utilities.newBlob(Utilities.base64Decode(m[2]), 'image/' + m[1], 'mockup-' + (i + 1) + '.' + (m[1] === 'jpeg' ? 'jpg' : 'png')) }); } catch (e) {}
+  }
+  return out;
+}
 function newToken_() { return String(Utilities.getUuid()).replace(/-/g, ''); }
 function blankRow_() { var r = []; for (var i = 0; i < HEADERS.length; i++) r.push(''); return r; }
 function firstName_(n) { return String(n || '').trim().split(/\s+/)[0] || 'A friend'; }
@@ -244,23 +271,24 @@ function createOrder_(o) {
     '\nShipping: ' + (p.shipping ? '$' + p.shipping.toFixed(2) + (nGift ? ' (incl. ' + nGift + ' gift shipment' + (nGift === 1 ? '' : 's') + ')' : '') : 'free (pickup)') + '\nTOTAL DUE: $' + p.total.toFixed(2);
   var links = tokens.map(function (t, i) { var l = giftLink_(settings, t.token); return l ? 'Gift ' + (i + 1) + ': ' + l : ''; }).filter(Boolean);
   var statusNow = settings.reserve ? 'Reserved' : 'Payment pending';
+  var pics = previews_(o, bottles);
   try {
     if (settings.reserve) {
-      MailApp.sendEmail(email, 'You\'re on the list — Your Year in Sports ' + cartId,
+      mail_(email, 'You\'re on the list — Your Year in Sports ' + cartId,
         'Thanks, ' + name + '! Your spot is reserved. Nothing has been charged.\n\nWhen Strava\'s Year in Sport is out, you will get an email or text with a link to add your stats and pay. Your reserve price is $' + p.unit.toFixed(2) + ' per bottle' + (settings.reserveDeadline ? ' (early price until ' + settings.reserveDeadline + ')' : '') + '.\n\n' + priceLines +
         '\n\nYOUR RESERVATION\n' + summary + (links.length ? '\n\nGIFT LINKS (send each to the person it is for — they pick their own stats; they never see prices)\n' + links.join('\n') : '') +
-        '\n\nThis is a mockup-based design; your actual bottle will vary slightly.');
+        '\n\nThis is a mockup-based design; your actual bottle will vary slightly.', pics);
     } else {
-      MailApp.sendEmail(email, 'Your Year in Sports order ' + cartId + ' — payment pending',
+      mail_(email, 'Your Year in Sports order ' + cartId + ' — payment pending',
         'Thanks, ' + name + '! Your order is submitted but NOT paid yet.\n\nTo finish: send $' + p.total.toFixed(2) + ' via ' + payMethod +
         ' and put ' + cartId + ' in the payment note. Your order starts once payment arrives, and you will get an email then.\n\n' + priceLines +
         '\n\nYOUR ORDER\n' + summary + (links.length ? '\n\nGIFT LINKS (send each to the person it is for — they pick their own stats; they never see prices)\n' + links.join('\n') : '') +
-        '\n\nThis is a mockup-based design; your actual bottle will vary slightly.');
+        '\n\nThis is a mockup-based design; your actual bottle will vary slightly.', pics);
     }
   } catch (e) {}
   try {
-    MailApp.sendEmail(Session.getEffectiveUser().getEmail(), (settings.reserve ? 'New RESERVATION ' : 'New order ') + cartId + ' — ' + p.count + ' bottle' + (p.count === 1 ? '' : 's') + ' ($' + p.total.toFixed(2) + ')',
-      name + ' <' + email + '> ' + (settings.reserve ? 'reserved' : 'ordered') + '. Status: ' + statusNow + '.' + (settings.reserve && Number(o.pricePoint) ? ' Would pay: $' + Number(o.pricePoint) + '.' : '') + '\n' + priceLines + '\n\n' + summary);
+    mail_(Session.getEffectiveUser().getEmail(), (settings.reserve ? 'New RESERVATION ' : 'New order ') + cartId + ' — ' + p.count + ' bottle' + (p.count === 1 ? '' : 's') + ' ($' + p.total.toFixed(2) + ')',
+      name + ' <' + email + '> ' + (settings.reserve ? 'reserved' : 'ordered') + '. Status: ' + statusNow + '.' + (settings.reserve && Number(o.pricePoint) ? ' Would pay: $' + Number(o.pricePoint) + '.' : '') + '\n' + priceLines + '\n\n' + summary, pics);
   } catch (e) {}
   return { ok: true, orderId: cartId, orderIds: ids, status: statusNow, reserve: !!settings.reserve, pricing: p, summary: summary, gifts: tokens, emailed: true };
 }

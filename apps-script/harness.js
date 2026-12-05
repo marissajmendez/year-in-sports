@@ -22,10 +22,10 @@ function create(adminKey = 'secret-key') {
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = v; } }) },
     CacheService: { getScriptCache: () => ({ get: (k) => (k in cache ? cache[k] : null), put: (k, v) => { cache[k] = v; }, remove: (k) => { delete cache[k]; } }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
-    MailApp: { sendEmail: (to, subject, body) => mails.push({ to, subject, body }) },
-    Session: { getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' }) },
+    MailApp: { sendEmail: (to, subject, body) => mails.push(typeof to === 'object' ? { to: to.to, subject: to.subject, body: to.body, htmlBody: to.htmlBody, inline: to.inlineImages } : { to, subject, body }) },
+    Session: { getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' }), getScriptTimeZone: () => 'America/Chicago' },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (t) => ({ t, setMimeType() { return this; } }) },
-    Utilities: { getUuid: () => require('crypto').randomUUID() },
+    Utilities: { getUuid: () => require('crypto').randomUUID(), base64Decode: (b) => Array.from(Buffer.from(b, 'base64')), newBlob: (bytes, type, name) => ({ bytes, type, name }), formatDate: (d) => d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' }) },
     Logger: { log() {} }, console,
   };
   vm.createContext(ctx);
