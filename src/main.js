@@ -9,6 +9,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const store = { get: (k) => { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) {} } };
 
 /* ---------- live settings (Sheet is the source of truth when connected) ---------- */
+const niceDate = (v) => { if (!v) return ''; const d = /^[A-Z][a-z]{2} [A-Z][a-z]{2} \d/.test(String(v)) ? new Date(v) : null; return d && !isNaN(d) ? d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' }) : String(v); };
 const live = { reserve: Object.assign({ on: false, price: CFG.price, fullPrice: CFG.price, deadline: '', pricePoints: [], freeShipMin: 0, bonusMin: 0, bonusText: '' }, CFG.reserve || {}), price: CFG.price, shipPrice: (CFG.shipping.find((s) => s.id === 'ship') || { price: 8 }).price, open: true, closedMessage: '', maxStickers: CFG.maxStickers };
 let applied = null; // { code, percent }
 
@@ -217,7 +218,7 @@ function renderBill() {
   const p = calc();
   const R = RES(); document.body.classList.toggle('reserve', !!R.on && !giftMode);
   $('#priceTop').innerHTML = R.on && R.fullPrice > R.price ? `<s>${money(R.fullPrice)}</s>${money(p.unit)}` : p.unitDisc ? `<s>${money(p.unit)}</s>${money(p.unitAfter)}` : money(p.unit);
-  $('#priceSub').innerHTML = R.on ? `early reserve price${R.deadline ? '<br>until ' + R.deadline : ''}` : p.pct ? esc(`${p.pct}% off applied`) : p.n > 1 ? 'per bottle' : 'custom bottle';
+  $('#priceSub').innerHTML = R.on ? `early reserve price${R.deadline ? '<br>until ' + niceDate(R.deadline) : ''}` : p.pct ? esc(`${p.pct}% off applied`) : p.n > 1 ? 'per bottle' : 'custom bottle';
   const perk = $('#perk'); const perks = R.on ? [R.freeShipMin > 0 ? (p.freeShip ? '✓ Free shipping on your order' : `Order ${R.freeShipMin}+ bottles and shipping is free`) : '', R.bonusMin > 0 && R.bonusText ? (p.bonus ? `✓ Plus ${R.bonusText}` : `Order ${R.bonusMin}+ and get ${R.bonusText}`) : ''].filter(Boolean) : []; perk.hidden = !perks.length; perk.innerHTML = perks.map(esc).join('<br>');
   const ownOn = p.nOwn > 0 && (ownCount() > 0 || cart.gifts === 0);
   const rsvNow = !!R.on && !giftMode;
