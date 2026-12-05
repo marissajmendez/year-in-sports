@@ -1,0 +1,618 @@
+import { buildItems, stickerCount, layoutBottle, renderBand, ensureFonts, setHeroImage, seamShift, PALETTES, DEFAULT_PALETTE } from './stickers.js';
+import { createBottle } from './bottle.js';
+
+const CFG = Object.assign({ price: 100, shipping: [], pay: {}, orderEndpoint: '', maxStickers: 14, demoCodes: {}, productionBusinessDays: 10, shippingDays: '', reserve: { on: false } }, window.BOTTLE_CONFIG || {});
+const $ = (s) => document.querySelector(s);
+const r2 = (n) => Math.round(n * 100) / 100;
+const money = (n) => '$' + (Number.isInteger(n) ? n : r2(n).toFixed(2));
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const store = { get: (k) => { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) {} } };
+
+/* ---------- live settings (Sheet is the source of truth when connected) ---------- */
+const live = { reserve: Object.assign({ on: false, price: CFG.price, fullPrice: CFG.price, deadline: '', pricePoints: [], freeShipMin: 0, bonusMin: 0, bonusText: '' }, CFG.reserve || {}), price: CFG.price, shipPrice: (CFG.shipping.find((s) => s.id === 'ship') || { price: 8 }).price, open: true, closedMessage: '', maxStickers: CFG.maxStickers };
+let applied = null; // { code, percent }
+
+const DIST = ['5K', '10K', '10 MI', '13.1', '26.2', '50K', '50 MI', '100 MI', 'TRI', 'RIDE'];
+const STAT_DEFS = [
+  { key: 'distance', label: 'Total distance', unit: 'mi', value: '1678', on: true },
+  { key: 'time', label: 'Total time', unit: 'hrs', value: '244', on: true },
+  { key: 'elevation', label: 'Total elevation', unit: 'ft', value: '46401', on: true },
+  { key: 'days', label: 'Total days active', unit: '', value: '216', on: true },
+];
+const ACTIVITIES = [['Running', '🏃'], ['Biking', '🚴'], ['Yoga', '🧘'], ['Pilates', '🤸'], ['Gym', '🏋️'], ['Swimming', '🏊'], ['Hiking', '🥾'], ['Walking', '🚶']];
+const MILESTONES = [['Got engaged', '💎'], ['Got married', '💍'], ['Moved', '📦'], ['New job', '💼'], ['New dog', '🐶'], ['New baby', '👶'], ['Graduated', '🎓'], ['Bought a home', '🔑']];
+const PILLS = ['Powered by kudos', 'Miles over excuses', 'Show up daily'];
+const YEAR = '2026';
+const SAMPLE_ON = new Set(['Running', 'Biking', 'Yoga', 'Hiking', 'New job', 'Moved']);
+const fresh = () => ({
+  v: 2, name: '', year: YEAR,
+  stats: STAT_DEFS.map((s) => ({ ...s })), customStats: [],
+  races: [{ dist: '13.1', place: 'Houston' }, { dist: '26.2', place: 'Boston' }, { dist: '13.1', place: 'Austin' }],
+  pills: PILLS.map((t, i) => ({ text: t, on: i < 2 })), customBadges: ['Run with Joy', "Gilbert's Gazelles"],
+  palette: DEFAULT_PALETTE,
+  activities: ACTIVITIES.map(([text, icon]) => ({ text, icon, on: SAMPLE_ON.has(text) })), milestones: MILESTONES.map(([text, icon]) => ({ text, icon, on: SAMPLE_ON.has(text) })),
+});
+const upgrade = (d) => {
+  const f = fresh(); d.activities = d.activities || f.activities; d.milestones = d.milestones || f.milestones; d.year = YEAR;
+  d.stats = f.stats.map((x) => Object.assign({}, x, (d.stats.find((o) => o.key === x.key) || {})));                 // retired stats (PRs, kudos, longest run) drop out
+  const old = d.pills || []; d.customBadges = d.customBadges || [];
+  if (old.some((p) => /run with joy/i.test(p.text) && p.on) && !d.customBadges.some((t) => /run with joy/i.test(t))) d.customBadges.push('Run with Joy');
+  d.pills = f.pills.map((x) => ({ text: x.text, on: !!(old.find((o) => o.text.toLowerCase() === x.text.toLowerCase()) || {}).on }));
+  return d;
+};
+const GIFT_TOKEN = (new URLSearchParams(location.search).get('gift') || new URLSearchParams(location.hash.slice(1)).get('gift') || '').replace(/[^a-f0-9]/gi, '');
+const giftMode = !!GIFT_TOKEN;
+const blank = () => { const f = fresh(); f.stats.forEach((x) => { x.value = ''; x.on = false; }); f.races = []; f.customBadges = []; f.pills.forEach((x) => (x.on = false)); return f; };
+let state = giftMode ? blank() : fresh();
+if (!giftMode) { try { const s = JSON.parse(localStorage.getItem('bottle_state') || 'null'); if (s && s.stats && s.v === 2) state = upgrade(s); } catch (e) {} }
+// reserve mode: the preview always shows last year's sample stats (they're replaced with the real ones once Strava's Year in Sport is out)
+if (!giftMode && live.reserve.on) { state.stats = STAT_DEFS.map((x) => ({ ...x })); state.customStats = []; }
+const MAX_CART = 10;
+const GIFT_DEFAULT = "Happy Holidays! Can't wait to see this on your next long run.";
+let cart = { bottles: [], gifts: 0, giftInfo: [] };
+if (!giftMode) { try { const c = JSON.parse(localStorage.getItem('bottle_cart') || 'null'); if (c && Array.isArray(c.bottles)) cart = { bottles: c.bottles, gifts: Math.max(0, c.gifts | 0), giftInfo: Array.isArray(c.giftInfo) ? c.giftInfo : [] }; } catch (e) {} }
+const saveCart = () => { try { localStorage.setItem('bottle_cart', JSON.stringify(cart)); } catch (e) {} };
+const ownCount = () => cart.bottles.length + (state.name.trim() ? 1 : 0);
+const designCount = (d) => stickerCount(buildItems(d));
+const describeDesign = (d) => { const lay = layoutBottle(buildItems(d)); return lay.placements.map((p) => p.item).concat(lay.overflow).map((it) => (it.type === 'hero' ? `NAME PLATE: ${it.name} ${it.year}` : it.type === 'stat' ? `${it.label}: ${it.value}${it.unit ? ' ' + it.unit : ''}` : it.type === 'seal' ? `${it.label}: ${it.value}` : it.type === 'race' ? `RACE ${it.dist} ${it.place}` : it.type === 'dots' ? `EMOJI CIRCLES: ${it.dots.map((d) => d.icon).join(' ')}` : `BADGE ${it.text}`)).join('\n'); };
+
+/* ---------- preview ---------- */
+const texCanvas = document.createElement('canvas');
+const flat = $('#flat'); const flatClones = [];
+let bottle, layout, queued = false;
+const count = () => (layout ? layout.placements.filter((p) => p.item.type !== 'dots').length + layout.overflow.filter((i) => i.type !== 'dots').length : 0);
+
+function drawFlat() {
+  renderBand(flat, layout, 110, { shift: seamShift(layout) });   // the dashed loop line lands in white space, not on a sticker
+  const row = $('#flatRow'), fs = $('#flatScroll');
+  const P = flat.getBoundingClientRect().width || flat.width * (flat.clientHeight / flat.height) || 1;
+  const need = 3 + Math.ceil((fs.clientWidth || 360) / P);               // enough copies that the loop never shows an edge
+  while (flatClones.length < need - 1) { const c = document.createElement('canvas'); c.setAttribute('aria-hidden', 'true'); row.appendChild(c); flatClones.push(c); }
+  flatClones.forEach((c, i) => { c.hidden = i >= need - 1; if (c.hidden) return; c.width = flat.width; c.height = flat.height; c.getContext('2d').drawImage(flat, 0, 0); });
+  flatLoop.P = P;
+}
+const flatLoop = { P: 0, busy: false };
+function wrapFlat() {
+  const fs = $('#flatScroll'), P = flatLoop.P; if (!P) return;
+  let sl = fs.scrollLeft; if (sl < P) sl += P; else if (sl >= 2 * P) sl -= P; else return;
+  fs.scrollLeft = sl;
+}
+$('#flatScroll').addEventListener('scroll', wrapFlat, { passive: true });
+window.addEventListener('resize', () => { if (layout) { drawFlat(); } });
+
+function redraw() {
+  if (queued) return; queued = true;
+  requestAnimationFrame(() => {
+    queued = false;
+    layout = layoutBottle(buildItems(state));
+    renderBand(texCanvas, layout, 220);
+    drawFlat();
+    bottle && bottle.refresh();
+    updateMeter();
+    if (!giftMode) { try { localStorage.setItem('bottle_state', JSON.stringify(state)); } catch (e) {} }
+  });
+}
+const itemCount = () => stickerCount(buildItems(state));
+function flash(msg) { const n = $('#capNote'); n.textContent = msg; n.hidden = false; clearTimeout(flash.t); flash.t = setTimeout(() => updateMeter(), 3500); }
+
+function updateMeter() {
+  const n = count(), max = live.maxStickers, m = $('#meter'), note = $('#capNote');
+  if (n > max) {
+    m.className = 'meter over'; m.textContent = `${n} of ${max} stickers — that's ${n - max} too many. Remove ${n - max} to place your order.`;
+    note.hidden = false; note.textContent = `The most that fit on a bottle is ${max} (including the name plate).`;
+  } else {
+    m.className = 'meter'; m.textContent = `${n} of ${max} stickers${n === max ? ' — your bottle is full' : ' — room for ' + (max - n) + ' more'}${layout && layout.scale < 0.98 ? ' (sized down a touch to fit)' : ''}. Emoji circles are free and don't count.`;
+    note.hidden = true;
+  }
+  updateSubmit();
+}
+
+/* ---------- form builders ---------- */
+function statRows() {
+  const wrap = $('#statRows'); wrap.innerHTML = '';
+  state.stats.forEach((s) => {
+    const r = document.createElement('div'); r.className = 'statrow';
+    r.innerHTML = `<label class="t"><input type="checkbox" class="sw" ${s.on ? 'checked' : ''}> ${esc(s.label)}</label>
+      <input inputmode="decimal" placeholder="0" maxlength="10" value="${esc(s.value)}"><span class="u">${esc(s.unit)}</span>`;
+    const [cb, val] = r.querySelectorAll('input');
+    const turnOn = () => { s.on = true; if (itemCount() > live.maxStickers) { s.on = false; cb.checked = false; flash(`The most that fit is ${live.maxStickers} stickers. Turn something else off first.`); return false; } return true; };
+    cb.onchange = () => { if (cb.checked) { if (!turnOn()) return redraw(); if (!val.value) val.focus(); } else s.on = false; redraw(); };
+    val.oninput = () => { s.value = val.value; if (val.value && !s.on) { if (!turnOn()) return redraw(); cb.checked = true; } redraw(); };
+    wrap.appendChild(r);
+  });
+}
+function customStatRows() {
+  const wrap = $('#customStats'); wrap.innerHTML = '';
+  state.customStats.forEach((s, i) => {
+    const r = document.createElement('div'); r.className = 'crow';
+    r.innerHTML = `<input placeholder="Label (e.g. Longest ride)" maxlength="22" value="${esc(s.label)}"><input placeholder="Value" maxlength="10" style="width:100px" value="${esc(s.value)}"><button type="button" class="x" aria-label="Remove">✕</button>`;
+    const [l, v, x] = r.querySelectorAll('input,button');
+    l.oninput = () => { s.label = l.value; redraw(); };
+    v.oninput = () => { s.value = v.value; redraw(); };
+    x.onclick = () => { state.customStats.splice(i, 1); customStatRows(); redraw(); };
+    wrap.appendChild(r);
+  });
+}
+function raceRows() {
+  const wrap = $('#raceRows'); wrap.innerHTML = '';
+  state.races.forEach((s, i) => {
+    const r = document.createElement('div'); r.className = 'crow';
+    r.innerHTML = `<select>${DIST.map((d) => `<option ${d === s.dist ? 'selected' : ''}>${d}</option>`).join('')}</select>
+      <input placeholder="City or race" maxlength="14" value="${esc(s.place)}"><button type="button" class="x" aria-label="Remove">✕</button>`;
+    const sel = r.querySelector('select'), inp = r.querySelector('input'), x = r.querySelector('button');
+    sel.onchange = () => { s.dist = sel.value; redraw(); };
+    inp.oninput = () => { s.place = inp.value; redraw(); };
+    x.onclick = () => { state.races.splice(i, 1); raceRows(); redraw(); };
+    wrap.appendChild(r);
+  });
+}
+function chipRows(wrapId, arr, label, iconOnly) {
+  const wrap = $(wrapId); wrap.innerHTML = '';
+  (arr || []).forEach((p) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (p.on ? ' on' : ''); b.textContent = label(p); if (iconOnly) { b.title = p.text; b.setAttribute('aria-label', p.text); b.classList.add('emoji'); }
+    b.onclick = () => {
+      if (!p.on) { p.on = true; if (itemCount() > live.maxStickers) { p.on = false; flash(`The most that fit is ${live.maxStickers} stickers. Turn something else off first.`); return; } } else p.on = false;
+      b.classList.toggle('on', p.on); redraw();
+    };
+    wrap.appendChild(b);
+  });
+}
+function palRows() {
+  const wrap = $('#palRows'); wrap.innerHTML = '';
+  Object.entries(PALETTES).forEach(([key, P]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'pal' + ((state.palette || DEFAULT_PALETTE) === key ? ' on' : ''); b.setAttribute('aria-label', P.label + ' colors');
+    b.innerHTML = `<span class="dots"><i style="background:${P.red}"></i><i style="background:${P.yellow}"></i><i style="background:${P.blue}"></i></span><span>${P.label}</span>`;
+    b.onclick = () => { state.palette = key; palRows(); redraw(); };
+    wrap.appendChild(b);
+  });
+}
+const pillRows = () => { palRows(); chipRows('#pillRows', state.pills, (p) => p.text); chipRows('#actRows', state.activities, (p) => `${p.icon} ${p.text}`); chipRows('#mileRows', state.milestones, (p) => p.icon, true); clubRows(); };
+const SAYINGS = ['Gilbert\'s Gazelles', 'Run with Joy'];
+const hasBadge = (name) => state.customBadges.some((t) => String(t).trim().toLowerCase() === name.toLowerCase());
+const addBadgeText = (t) => { t = t.trim(); if (!t || hasBadge(t)) return true; state.customBadges.push(t); if (itemCount() > live.maxStickers) { state.customBadges.pop(); flash(`The most that fit is ${live.maxStickers} stickers. Turn something else off first.`); return false; } return true; };
+function clubRows() {
+  const wrap = $('#clubRows'); wrap.innerHTML = '';
+  const names = [...SAYINGS, ...state.customBadges.map((t) => String(t).trim()).filter((t) => t && !SAYINGS.some((n) => n.toLowerCase() === t.toLowerCase()))];
+  names.forEach((name) => {
+    const custom = !SAYINGS.includes(name);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip club' + (hasBadge(name) ? ' on' : ''); b.textContent = custom ? name + '  ✕' : name; if (custom) b.setAttribute('aria-label', 'Remove ' + name);
+    b.onclick = () => {
+      if (hasBadge(name)) state.customBadges = state.customBadges.filter((t) => String(t).trim().toLowerCase() !== name.toLowerCase());
+      else if (!addBadgeText(name)) return;
+      clubRows(); redraw();
+    };
+    wrap.appendChild(b);
+  });
+  const add = document.createElement('button'); add.type = 'button'; add.className = 'chip add'; add.textContent = '+ Add your own badge';
+  add.onclick = () => {
+    const inp = document.createElement('input'); inp.className = 'chipinput'; inp.maxLength = 24; inp.placeholder = 'Type it, press Enter'; add.replaceWith(inp); inp.focus();
+    const done = () => { if (inp.value.trim()) addBadgeText(inp.value); clubRows(); redraw(); };
+    inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); done(); } else if (e.key === 'Escape') clubRows(); };
+    inp.onblur = done;
+  };
+  wrap.appendChild(add);
+}
+const badgeRows = () => clubRows();
+const addRow = (arr, item, build, sel) => { arr.push(item); build(); const last = $(sel).lastChild; last && last.querySelector('input').focus(); };
+$('#addStat').onclick = () => addRow(state.customStats, { label: '', value: '', unit: '' }, customStatRows, '#customStats');
+$('#addRace').onclick = () => addRow(state.races, { dist: '13.1', place: '' }, raceRows, '#raceRows');
+$('#clearStats').onclick = () => { if (!live.reserve.on) state.stats.forEach((s) => { s.value = ''; s.on = false; }); state.races = []; state.pills.forEach((p) => (p.on = false)); (state.activities || []).concat(state.milestones || []).forEach((p) => (p.on = false)); if (!live.reserve.on) state.customStats = []; state.customBadges = []; statRows(); customStatRows(); raceRows(); pillRows(); badgeRows(); redraw(); };
+$('#name').oninput = (e) => { state.name = e.target.value; redraw(); renderBill(); };
+
+/* ---------- pricing display (the server recomputes everything on submit) ---------- */
+const shipChoice = () => (live.reserve.on && !giftMode ? 'ship' : (document.querySelector('input[name=ship]:checked') || { value: 'pickup' }).value);
+const RES = () => live.reserve;
+function calc() {
+  const R = RES(), unit = R.on ? R.price : live.price, pct = !R.on && applied ? applied.percent : 0;
+  const uD = r2((unit * pct) / 100), uA = r2(unit - uD);
+  const nOwnReal = ownCount(), nGift = cart.gifts, empty = nOwnReal + nGift === 0;
+  const nOwn = empty ? 1 : nOwnReal, n = nOwn + nGift;            // an empty cart previews the price of one bottle
+  const freeShip = R.on && R.freeShipMin > 0 && n >= R.freeShipMin;
+  const shipOwn = !freeShip && shipChoice() === 'ship' && nOwn > 0 ? live.shipPrice : 0, shipGift = freeShip ? 0 : nGift * live.shipPrice;
+  const shipTotal = r2(shipOwn + shipGift);
+  return { unit, pct, code: !R.on && applied ? applied.code : '', unitDisc: uD, unitAfter: uA, n, nOwn, nGift, freeShip, bonus: R.on && R.bonusMin > 0 && n >= R.bonusMin, original: r2(unit * n), discount: r2(uD * n), after: r2(uA * n), shipOwn, shipGift, ship: shipTotal, total: r2(uA * n + shipTotal) };
+}
+function renderBill() {
+  const p = calc();
+  const R = RES(); document.body.classList.toggle('reserve', !!R.on && !giftMode);
+  $('#priceTop').innerHTML = R.on && R.fullPrice > R.price ? `<s>${money(R.fullPrice)}</s>${money(p.unit)}` : p.unitDisc ? `<s>${money(p.unit)}</s>${money(p.unitAfter)}` : money(p.unit);
+  $('#priceSub').innerHTML = R.on ? `early reserve price${R.deadline ? '<br>until ' + R.deadline : ''}` : p.pct ? esc(`${p.pct}% off applied`) : p.n > 1 ? 'per bottle' : 'custom bottle';
+  const perk = $('#perk'); const perks = R.on ? [R.freeShipMin > 0 ? (p.freeShip ? '✓ Free shipping on your order' : `Order ${R.freeShipMin}+ bottles and shipping is free`) : '', R.bonusMin > 0 && R.bonusText ? (p.bonus ? `✓ Plus ${R.bonusText}` : `Order ${R.bonusMin}+ and get ${R.bonusText}`) : ''].filter(Boolean) : []; perk.hidden = !perks.length; perk.innerHTML = perks.map(esc).join('<br>');
+  const ownOn = p.nOwn > 0 && (ownCount() > 0 || cart.gifts === 0);
+  const rsvNow = !!R.on && !giftMode;
+  $('#shipRows').style.display = ownOn && !rsvNow ? '' : 'none';
+  $('#addrWrap').style.display = ownOn && shipChoice() === 'ship' && !rsvNow ? '' : 'none';
+  $('#orderTitle').textContent = rsvNow ? 'Reserve your bottle' : 'Your order';
+  $('#extras').open = $('#extras').dataset.set ? $('#extras').open : (($('#extras').dataset.set = '1'), !rsvNow);
+  $('#statsBlock').classList.toggle('locked', rsvNow); $('#statsNote').hidden = !rsvNow;
+  $('#addGift').textContent = rsvNow ? '🎁 Reserve a bottle for a friend' : '🎁 Gift a bottle to a friend';
+  $('#bill').innerHTML =
+    `<div class="ln"><span>${p.n > 1 ? `${p.n} custom bottles × ${money(p.unit)}` : 'Custom bottle'}</span><span>${p.discount ? `<s>${money(p.original)}</s>` : money(p.original)}</span></div>` +
+    (p.discount ? `<div class="ln disc"><span>Discount ${esc(p.code)} (${p.pct}% off${p.n > 1 ? ' each' : ''})</span><span>−${money(p.discount)}</span></div><div class="ln"><span>Price after discount</span><span>${money(p.after)}</span></div>` : '') +
+    (p.nOwn > 0 ? `<div class="ln"><span>${p.freeShip ? 'Shipping (free with 2+ bottles)' : R.on ? 'Shipping (estimated)' : shipChoice() === 'ship' ? `Shipping (USPS)${p.nOwn > 1 ? ', your bottles together' : ''}` : 'Local pickup'}</span><span>${p.shipOwn ? money(p.shipOwn) : 'free'}</span></div>` : '') +
+    (p.nGift && !p.freeShip ? `<div class="ln"><span>Gift shipping (${p.nGift} × ${money(live.shipPrice)}), sent straight to your friend${p.nGift > 1 ? 's' : ''}</span><span>${money(p.shipGift)}</span></div>` : '') +
+    `<div class="ln total"><span>${R.on ? 'Estimated total · pay later' : 'Total'}</span><b>${money(p.total)}</b></div>`;
+  [...document.querySelectorAll('#shipRows label span')].forEach((sp) => { const id = sp.dataset.id; sp.textContent = id === 'ship' ? '+' + money(live.shipPrice) : 'free'; });
+  renderCart(); updateCartBar(); updateSubmit();
+}
+
+let orderInView = false;
+function updateCartBar() {
+  const p = calc(), nb = ownCount() + cart.gifts, b = $('#cartBar');
+  b.innerHTML = `<span>🛒 ${nb} bottle${nb === 1 ? '' : 's'} · ${money(p.total)}${RES().on ? ' est.' : ''}</span><b>Check out ↓</b>`;
+  b.hidden = giftMode || nb < 1 || orderInView;
+}
+$('#cartBar').onclick = () => $('.card.order').scrollIntoView({ behavior: 'smooth', block: 'start' });
+if ('IntersectionObserver' in window) new IntersectionObserver((e) => { orderInView = e[0].isIntersecting; updateCartBar(); }, { threshold: 0.05 }).observe($('.card.order'));
+
+const ship = $('#shipRows');
+CFG.shipping.forEach((s, i) => {
+  const l = document.createElement('label');
+  l.innerHTML = `<input type="radio" name="ship" value="${esc(s.id)}" ${i === 0 ? 'checked' : ''}> ${esc(s.label)} <span data-id="${esc(s.id)}"></span>`;
+  ship.appendChild(l);
+});
+ship.addEventListener('change', () => { renderBill(); renderEta(); });
+
+/* ---------- cart: several bottles + gift bottles ---------- */
+const cartMsg = (m, bad = true) => { const n = $('#cartMsg'); n.textContent = m; n.className = 'codemsg ' + (bad ? 'bad' : 'ok'); n.hidden = !m; clearTimeout(cartMsg.t); if (m) cartMsg.t = setTimeout(() => (n.hidden = true), 5000); };
+function loadDesign(d) { state = d; $('#name').value = state.name; statRows(); customStatRows(); raceRows(); pillRows(); badgeRows(); redraw(); }
+function renderCart() {
+  const p = calc(), amt = money(p.unitAfter), dot = (n) => `<span class="thumb">${esc((n || '?').trim().charAt(0).toUpperCase())}</span>`;
+  const rows = cart.bottles.map((b, i) => `<li>${dot(b.name)}<span class="nm"><b>${esc(b.name)}</b><small>Custom bottle · ${designCount(b.design)} stickers</small><span class="acts"><button type="button" data-edit="${i}">Edit</button><button type="button" data-rm="${i}">Remove</button></span></span><span class="amt">${amt}</span></li>`);
+  if (state.name.trim()) rows.push(`<li class="cur">${dot(state.name)}<span class="nm"><b>${esc(state.name.trim())}</b><small>Custom bottle · ${count()} stickers · editing now</small></span><span class="amt">${amt}</span></li>`);
+  if (cart.gifts) rows.push(`<li><span class="thumb gift">🎁</span><span class="nm"><b>Gift bottle${cart.gifts > 1 ? 's' : ''}</b><small>${RES().on ? "You'll add your friends' details when stats are out" : 'your friend' + (cart.gifts > 1 ? 's design' : ' designs') + ' their own'}</small><span class="step"><button type="button" data-g="-1" aria-label="Fewer gifts">−</button><b>${cart.gifts}</b><button type="button" data-g="1" aria-label="More gifts">+</button></span></span><span class="amt">${money(r2(p.unitAfter * cart.gifts))}</span></li>`);
+  if (!rows.length) rows.push('<li class="empty"><span class="nm"><small>Your cart is empty. Type a name on your bottle above to add it, or gift a bottle to a friend.</small></span></li>');
+  const nb = ownCount() + cart.gifts; $('#cartCount').textContent = nb ? `${nb} bottle${nb > 1 ? 's' : ''}` : '';
+  $('#cartList').innerHTML = rows.join('');
+  $('#giftHelp').hidden = $('#giftMsgWrap').hidden = !cart.gifts || (RES().on && !giftMode);
+  $('#cartList').querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { cart.bottles.splice(+b.dataset.rm, 1); saveCart(); renderBill(); }));
+  $('#cartList').querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => {
+    const i = +b.dataset.edit, mine = cart.bottles[i], cur = state.name.trim() ? { name: state.name.trim(), design: JSON.parse(JSON.stringify(state)) } : null;
+    if (cur) cart.bottles[i] = cur; else cart.bottles.splice(i, 1);
+    saveCart(); loadDesign(mine.design); renderBill(); $('#name').scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }));
+  $('#cartList').querySelectorAll('[data-g]').forEach((b) => (b.onclick = () => { cart.gifts = Math.max(0, cart.gifts + Number(b.dataset.g)); if (ownCount() + cart.gifts > MAX_CART) cart.gifts--; saveCart(); renderBill(); }));
+}
+$('#addToCart').onclick = () => {
+  if (!state.name.trim()) { const h = $('#nameHint'); h.hidden = false; setTimeout(() => (h.hidden = true), 4000); $('#name').scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => $('#name').focus({ preventScroll: true }), 350); return; }
+  if (count() > live.maxStickers) return cartMsg(`This bottle has too many stickers (max ${live.maxStickers}).`);
+  if (ownCount() + cart.gifts >= MAX_CART) return cartMsg(`Up to ${MAX_CART} bottles per order.`);
+  cart.bottles.push({ name: state.name.trim(), design: JSON.parse(JSON.stringify(state)) }); saveCart();
+  const b = blank(); b.palette = state.palette; loadDesign(b); renderBill();
+  cartMsg(`Saved! Design bottle #${cart.bottles.length + 1} above, or scroll down to check out.`, false);
+  $('#name').scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => $('#name').focus({ preventScroll: true }), 400);
+};
+$('#addGift').onclick = () => {
+  if (ownCount() + cart.gifts >= MAX_CART) return cartMsg(`Up to ${MAX_CART} bottles per order.`);
+  cart.gifts++; saveCart(); renderBill(); cartMsg(RES().on ? 'Added. You\'ll add your friend\'s details once stats are out.' : 'Gift added. You\'ll get a private link to send your friend once you place the order.', false);
+};
+$('#giftMessage').addEventListener('input', () => {});
+
+/* ---------- discount codes ---------- */
+async function lookupCode(raw) {
+  const code = raw.trim().toUpperCase();
+  if (!code) return { ok: false, error: 'Enter a code first.' };
+  if (CFG.orderEndpoint) {
+    try { const r = await fetch(`${CFG.orderEndpoint}?action=code&code=${encodeURIComponent(code)}`); const j = await r.json(); return j; }
+    catch (e) { return { ok: false, error: "Couldn't check that code right now. Try again in a moment." }; }
+  }
+  const c = Object.entries(CFG.demoCodes || {}).find(([k]) => k.toUpperCase() === code);
+  return c ? { ok: true, code, percent: c[1].percent } : { ok: false, error: "That code isn't valid (or has expired)." };
+}
+async function applyCode(raw, { fromUrl = false } = {}) {
+  const msg = $('#codeMsg'); msg.hidden = false; msg.className = 'codemsg'; msg.textContent = 'Checking…';
+  const r = await lookupCode(raw);
+  if (r.ok) {
+    applied = { code: r.code, percent: r.percent }; store.set('ys_code', r.code);
+    $('#code').value = r.code; msg.className = 'codemsg ok'; msg.textContent = `✓ ${r.code} applied — ${r.percent}% off`;
+    if (fromUrl) { const b = $('#refBanner'); b.textContent = `Referral code ${r.code} applied — ${r.percent}% off your bottle.`; b.hidden = false; }
+  } else {
+    applied = null; msg.className = 'codemsg bad'; msg.textContent = r.error || "That code isn't valid.";
+  }
+  renderBill();
+}
+$('#applyCode').onclick = () => applyCode($('#code').value);
+$('#code').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyCode($('#code').value); } });
+$('#code').addEventListener('input', () => { if (applied && $('#code').value.trim().toUpperCase() !== applied.code) { applied = null; $('#codeMsg').hidden = true; renderBill(); } });
+
+/* ---------- turnaround ---------- */
+function addBusinessDays(d, n) { const x = new Date(d); while (n > 0) { x.setDate(x.getDate() + 1); if (x.getDay() % 6) n--; } return x; }
+function renderEta() {
+  const R = RES(); $('#etaTop').hidden = !(R.on && !giftMode); $('#eta').hidden = !!R.on;
+  if (R.on) { $('#etaTop').innerHTML = `<b>Reserve now, no payment.</b> I'll contact you when Strava's Year in Sport is out${R.eta ? ` (ETA ${esc(R.eta)})` : ''}, then ship about 2 weeks later.`; return; }
+  const fmt = (d) => d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+  const ready = addBusinessDays(new Date(), CFG.productionBusinessDays || 10);
+  const m = String(CFG.shippingDays || '').match(/(\d+)\D+(\d+)/), lo = m ? +m[1] : 3, hi = m ? +m[2] : 5;
+  const a = addBusinessDays(ready, lo), b = addBusinessDays(ready, hi);
+  const range = a.getMonth() === b.getMonth() ? `${fmt(a)}–${b.getDate()}` : `${fmt(a)} – ${fmt(b)}`;
+  $('#eta').innerHTML = `<b>Made to order.</b> Your bottle will be ready to ship around <b>${fmt(ready)}</b>` +
+    (shipChoice() === 'ship' ? `, with an ETA of <b>${range}</b>.` : `, and I'll message you to arrange pickup.`) + ` <span class="sub">(if you pay today)</span>`;
+}
+
+/* ---------- order ---------- */
+const PAYLBL = { venmo: 'Venmo', zelle: 'Zelle', paypal: 'PayPal', cashapp: 'Cash App' };
+const payKeys = Object.keys(PAYLBL).filter((k) => CFG.pay && CFG.pay[k]);
+$('#payMethod').innerHTML = (payKeys.length ? payKeys : ['venmo']).map((k) => `<option value="${k}">${PAYLBL[k]}</option>`).join('');
+
+function updateSubmit() {
+  const b = $('#submitBtn');
+  const label = giftMode ? 'Send my design' : RES().on ? 'Reserve my bottle' : 'Place order';
+  if (!live.open && !giftMode) { b.disabled = true; b.textContent = 'Orders paused'; return; }
+  if (state.name.trim() && count() > live.maxStickers) { b.disabled = true; b.textContent = `Remove ${count() - live.maxStickers} sticker${count() - live.maxStickers === 1 ? '' : 's'} to order`; return; }
+  if (!submitting) { b.disabled = false; b.textContent = label; }
+}
+let submitting = false;
+$('#ppOpts').innerHTML = (live.reserve.pricePoints || []).map((v, i) => `<label><input type="radio" name="pp" value="${v}"${i === (live.reserve.pricePoints.length > 1 ? 1 : 0) ? ' checked' : ''}>$${v}</label>`).join('');
+$('#ppWrap').hidden = !(live.reserve.on && (live.reserve.pricePoints || []).length);
+$('#stepsNote').innerHTML = live.reserve.on ? `You'll get an email or text when it's time to add your stats and pay.` : $('#stepsNote').innerHTML;
+
+const rand32 = () => [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, '0')).join('');
+const demoOrders = () => { try { return JSON.parse(localStorage.getItem('bottle_orders') || '[]'); } catch (e) { return []; } };
+const saveDemo = (all) => { try { localStorage.setItem('bottle_orders', JSON.stringify(all)); } catch (e) {} };
+async function post(body) {
+  const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 25000);
+  const res = await fetch(CFG.orderEndpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: ctl.signal });
+  clearTimeout(to);
+  const result = await res.json();
+  if (!result || result.ok !== true) throw Object.assign(new Error((result && result.error) || 'failed'), { server: !!(result && result.error) });
+  return result;
+}
+const NOT_SENT = "That did NOT go through — nothing was submitted. Please check your connection and try again.";
+
+$('#orderForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (submitting) return;
+  const err = $('#err'); err.hidden = true;
+  const v = (id) => $(id).value.trim();
+  const fail = (m) => { err.textContent = m; err.hidden = false; err.scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+  if ($('#hp').value) return;
+  if (giftMode) return submitGift(fail, v);
+  if (!live.open) return fail(live.closedMessage || 'Orders are paused right now.');
+  const nOwn = ownCount(), nGift = cart.gifts;
+  if (nOwn + nGift < 1) return fail('Name your bottle (step 1), or gift a bottle to a friend.');
+  if (state.name.trim() && count() > live.maxStickers) return fail(`Too many stickers (max ${live.maxStickers}).`);
+  if (!v('#cName') || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('#cEmail'))) return fail('Add your name and a valid email so I can reach you.');
+  const sh = nOwn > 0 ? shipChoice() : 'pickup';
+  if (sh !== 'pickup' && !live.reserve.on && (!v('#aStreet') || !v('#aCity') || v('#aState').length !== 2 || !v('#aZip'))) return fail('Add your full shipping address (2-letter state).');
+  if (!live.reserve.on && !$('#agree').checked) return fail('Please tick the box to confirm you have reviewed the policies.');
+  if (!live.reserve.on && $('#code').value.trim() && !applied) return fail('Press Apply to check your discount code, or clear it.');
+
+  // while reserving, the sample numbers are NOT saved: only name, colors, races and extras. Real stats come later.
+  const forOrder = (d) => { const x = JSON.parse(JSON.stringify(d)); if (live.reserve.on) { x.stats.forEach((t) => { t.on = false; t.value = ''; }); x.customStats = []; } return x; };
+  const list = cart.bottles.map((b) => ({ bottleName: b.name, design: forOrder(b.design) }));
+  if (state.name.trim()) list.push({ bottleName: state.name.trim(), design: forOrder(state) });
+  list.forEach((b) => (b.overflowCount = layoutBottle(buildItems(b.design)).overflow.length));
+  const payload = {
+    bottles: list, gifts: nGift, giftMessage: nGift && !live.reserve.on ? v('#giftMessage') : '',  customerName: v('#cName'), email: v('#cEmail'), phone: v('#cPhone'),
+    shippingId: sh, address: sh === 'pickup' || live.reserve.on ? '' : `${v('#aStreet')}, ${v('#aCity')}, ${v('#aState').toUpperCase()} ${v('#aZip')}`,
+    payMethod: $('#payMethod').value, code: !live.reserve.on && applied ? applied.code : '', reserve: !!live.reserve.on, pricePoint: live.reserve.on ? Number((document.querySelector('input[name=pp]:checked') || {}).value) || 0 : 0, notes: v('#notes'), policiesAccepted: true, hp: '',
+  };
+  submitting = true; const btn = $('#submitBtn'); btn.disabled = true; btn.textContent = 'Sending…';
+  let result;
+  try {
+    if (CFG.orderEndpoint) {
+      result = await post({ action: 'order', order: payload });
+      if (!result.orderId) throw Object.assign(new Error('failed'), { server: false });
+    } else {
+      const p = calc(); const cartId = 'YS-DEMO-' + Math.random().toString(36).slice(2, 6).toUpperCase(), n = list.length + nGift;
+      const all = demoOrders(), ids = [], gifts = []; let k = 0;
+      const base = (id, extra) => ({ orderId: id, cartId, createdAt: new Date().toISOString(), status: live.reserve.on ? 'Reserved' : 'Payment pending', pricePoint: payload.pricePoint, customerName: payload.customerName, email: payload.email, phone: payload.phone,
+        payMethod: payload.payMethod, originalPrice: p.unit, code: p.code, discount: p.unitDisc, afterDiscount: p.unitAfter, shippingCost: k === 0 ? p.ship : 0, total: k === 0 ? p.total : '', notes: k === 0 ? payload.notes : '', ...extra });
+      list.forEach((b) => { const id = n === 1 ? cartId : `${cartId}-${k + 1}`; all.push(base(id, { kind: 'Own', bottleName: b.bottleName, year: b.design.year, shippingLabel: sh === 'ship' ? 'Ship (USPS)' : 'Local pickup', address: payload.address, stickerCount: designCount(b.design), overflowCount: b.overflowCount, stickerSummary: describeDesign(b.design), design: b.design })); ids.push(id); k++; });
+      for (let g = 0; g < nGift; g++) { const id = `${cartId}-${k + 1}`, token = rand32(); all.push(base(id, { kind: 'Gift', bottleName: '(gift — waiting for recipient)', shippingLabel: 'Ship (USPS)', stickerSummary: 'GIFT — recipient has not entered their stats yet', design: null, giftToken: token, giftState: 'Awaiting recipient', giftMessage: payload.giftMessage, giver: payload.customerName })); gifts.push({ token, orderId: id }); ids.push(id); k++; }
+      saveDemo(all);
+      const summary = list.map((b, i) => `BOTTLE ${i + 1} — ${b.bottleName}\n${describeDesign(b.design)}`).join('\n\n') + (nGift ? `${list.length ? '\n\n' : ''}GIFT BOTTLES: ${nGift} (recipients design their own)` : '');
+      result = { ok: true, orderId: cartId, orderIds: ids, status: live.reserve.on ? 'Reserved' : 'Payment pending', reserve: !!live.reserve.on, gifts, summary, demo: true,
+        pricing: { unit: p.unit, count: n, original: p.original, code: p.code, percent: p.pct, discount: p.discount, afterDiscount: p.after, shipping: p.ship, shippingGift: p.shipGift, total: p.total } };
+    }
+  } catch (x) {
+    submitting = false; updateSubmit();
+    return fail(x.server ? x.message : NOT_SENT);
+  }
+  submitting = false;
+  cart = { bottles: [], gifts: 0, giftInfo: [] }; saveCart(); $('#giftMessage').value = GIFT_DEFAULT; renderBill();
+  showDone(result);
+});
+
+/* ---------- gift recipient flow ---------- */
+async function submitGift(fail, v) {
+  if (!state.name.trim()) return fail('Add the name for your bottle (step 1).');
+  if (count() > live.maxStickers) return fail(`Too many stickers (max ${live.maxStickers}).`);
+  if (!v('#cName') || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('#cEmail'))) return fail('Add your name and a valid email so I can reach you.');
+  if (!v('#aStreet') || !v('#aCity') || v('#aState').length !== 2 || !v('#aZip')) return fail('Add the address to send your bottle to (2-letter state).');
+  const gift = { token: GIFT_TOKEN, bottleName: state.name.trim(), recipientName: v('#cName'), email: v('#cEmail'), phone: v('#cPhone'), notes: v('#notes'),
+    address: `${v('#aStreet')}, ${v('#aCity')}, ${v('#aState').toUpperCase()} ${v('#aZip')}`, overflowCount: layout.overflow.length, design: JSON.parse(JSON.stringify(state)), hp: '' };
+  submitting = true; const btn = $('#submitBtn'); btn.disabled = true; btn.textContent = 'Sending…';
+  let result;
+  try {
+    if (CFG.orderEndpoint) result = await post({ action: 'redeem', gift });
+    else {
+      const all = demoOrders(), row = all.find((o) => o.giftToken === GIFT_TOKEN);
+      if (!row || row.giftState !== 'Awaiting recipient') throw Object.assign(new Error('This gift has already been set up.'), { server: true });
+      Object.assign(row, { bottleName: gift.bottleName, year: gift.design.year, address: gift.address, stickerCount: count(), overflowCount: gift.overflowCount, stickerSummary: describeDesign(gift.design), design: gift.design, giftState: 'Designed', recipientName: gift.recipientName, recipientEmail: gift.email });
+      saveDemo(all); result = { ok: true, summary: describeDesign(gift.design) };
+    }
+  } catch (x) { submitting = false; updateSubmit(); return fail(x.server ? x.message : NOT_SENT); }
+  submitting = false; updateSubmit();
+  $('#giftDoneText').textContent = `Thank you, ${gift.recipientName.split(' ')[0]}! ${giftGiver || 'Your friend'} will be so happy. Your bottle is now on its way to being made — I'll email you when it ships.`;
+  $('#giftSummary').textContent = result.summary || '';
+  $('#giftDone').hidden = false;
+  try { localStorage.removeItem('bottle_state'); } catch (e) {}
+}
+$('#giftDoneClose').onclick = () => ($('#giftDone').hidden = true);
+let giftGiver = '';
+async function getGift() {
+  if (CFG.orderEndpoint) { try { return await (await fetch(`${CFG.orderEndpoint}?action=gift&token=${encodeURIComponent(GIFT_TOKEN)}`)).json(); } catch (e) { return { ok: false, error: "Couldn't load your gift just now. Please refresh in a moment." }; } }
+  const row = demoOrders().find((o) => o.giftToken === GIFT_TOKEN);
+  if (!row) return { ok: false, error: "This gift link isn't valid. Ask the person who sent it for a new one." };
+  if (row.giftState !== 'Awaiting recipient') return { ok: false, redeemed: true, error: 'This gift has already been set up — your design is in!' };
+  return { ok: true, giver: String(row.giver || 'A friend').split(/\s+/)[0], message: row.giftMessage || '', maxStickers: live.maxStickers };
+}
+function confetti() {
+  const c = $('#uwConf'); const cols = ['#9e2a54', '#f2d27a', '#7fb7a4', '#efe9df', '#e07a5f'];
+  c.innerHTML = Array.from({ length: 30 }, (_, i) => { const a = Math.random() * Math.PI * 2, d = 90 + Math.random() * 120;
+    return `<span style="background:${cols[i % cols.length]};--x:${Math.cos(a) * d}px;--y:${Math.sin(a) * d - 40}px;--r:${Math.random() * 720 - 360}deg;animation-delay:${Math.random() * 0.15}s"></span>`; }).join('');
+}
+async function initGift() {
+  document.body.classList.add('gift-mode');
+  document.title = 'A gift for you · ' + (CFG.shopName || 'Your Year in Sports');
+  const info = await getGift();
+  const bar = $('#giftBar'); bar.hidden = false;
+  if (!info.ok) {
+    $('#giftTitle').textContent = info.redeemed ? 'This gift is all set' : "This gift link can't be used";
+    $('#giftMsg').textContent = info.error; bar.querySelector('.sub').hidden = true;
+    document.querySelector('main.layout').style.display = 'none'; return;
+  }
+  giftGiver = info.giver; live.maxStickers = info.maxStickers || live.maxStickers; updateMeter();
+  $('#giftTitle').textContent = `${info.giver} sent you a gift`;
+  $('#giftMsg').textContent = info.message ? `“${info.message}”` : '';
+  document.querySelector('.card.order h2').textContent = 'Where should it go?';
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;            // no animation for people who'd rather not
+  try { $('.uw-bottle').innerHTML = `<img alt="" src="${samplePicture()}" width="100">`; } catch (e) {}
+  const ov = $('#unwrap'), scene = $('#uwScene'); ov.hidden = false; document.body.style.overflow = 'hidden';
+  let opened = false;
+  const finish = () => { ov.classList.add('fade'); document.body.style.overflow = ''; setTimeout(() => (ov.hidden = true), 750); };
+  const open = () => {
+    if (opened) return; opened = true; confetti(); scene.classList.add('open');
+    $('#uwCap').innerHTML = `<b>It's your very own bottle!</b><br>Let's put your year on it.`;
+    setTimeout(finish, 2700);
+  };
+  $('#uwBox').onclick = open;
+  $('#unwrapSkip').onclick = () => { opened = true; finish(); };
+  $('#uwCap').innerHTML = `${esc(info.giver)} sent you something.<br><b>Tap the box to open it</b>`;
+}
+
+/* a little picture of a sample bottle (real stickers, drawn on a bottle shape) for the gift-opening moment */
+function samplePicture() {
+  const lay = layoutBottle(buildItems(Object.assign(fresh(), { name: '' }))), band = document.createElement('canvas');
+  renderBand(band, lay, 160, { shift: lay.width * 0.18 });
+  const W = 260, H = 600, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  const body = () => { x.beginPath(); x.moveTo(78, 96); x.lineTo(182, 96); x.quadraticCurveTo(204, 100, 204, 130); x.lineTo(204, 540); x.quadraticCurveTo(204, 576, 168, 576); x.lineTo(92, 576); x.quadraticCurveTo(56, 576, 56, 540); x.lineTo(56, 130); x.quadraticCurveTo(56, 100, 78, 96); x.closePath(); };
+  x.save(); x.shadowColor = 'rgba(0,0,0,.25)'; x.shadowBlur = 22; x.shadowOffsetY = 12; body(); x.fillStyle = '#f4f1ea'; x.fill(); x.restore();
+  const g = x.createLinearGradient(56, 0, 204, 0); g.addColorStop(0, 'rgba(0,0,0,.10)'); g.addColorStop(.28, 'rgba(255,255,255,.55)'); g.addColorStop(.7, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,.14)');
+  x.save(); body(); x.clip();
+  const sw = band.width * 0.36, sx = 0;                                   // a slice of the sticker band across the front
+  x.drawImage(band, sx, 0, sw, band.height, 56, 180, 148, 148 * (band.height / sw));
+  x.fillStyle = g; x.fillRect(56, 96, 148, 490); x.restore();
+  body(); x.lineWidth = 2; x.strokeStyle = 'rgba(0,0,0,.18)'; x.stroke();
+  x.fillStyle = '#2b2927'; x.beginPath(); x.roundRect ? x.roundRect(86, 30, 88, 74, 10) : x.rect(86, 30, 88, 74); x.fill();
+  x.fillStyle = 'rgba(255,255,255,.12)'; for (let i = 0; i < 9; i++) x.fillRect(92 + i * 9.5, 38, 3, 58);
+  x.fillStyle = '#9e2a54'; x.fillRect(86, 98, 88, 6);
+  return c.toDataURL('image/png');
+}
+
+function copy(text, btn) { const t = btn.textContent; (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => (btn.textContent = 'Copied ✓')).catch(() => (btn.textContent = text)).finally(() => setTimeout(() => (btn.textContent = t), 2500)); }
+function showDone(o) {
+  const p = o.pricing, id = o.orderId, note = `Order ${id}`;
+  $('#doneId').textContent = id;
+  const pay = CFG.pay || {}, rsv = !!o.reserve;
+  const first = ($('#cName').value || '').trim().split(/\s+/)[0];
+  $('#doneTitle').textContent = rsv ? (first ? `${first}, you're on the list!` : "You're on the list!") : 'Order submitted';
+  $('#stepThree').hidden = false;
+  if (rsv) {
+    const R = RES();
+    $('#stepOneT').textContent = 'Order reserved ✅';
+    $('#stepOneS').innerHTML = `Your spot is saved at ${money(p.unit)} a bottle.<br>Nothing has been charged.`;
+    $('#stepNowT').innerHTML = `Add your stats and pay${R.eta ? ` <span class="eta-g">· ETA ${esc(R.eta)}</span>` : ''}`;
+    $('#stepPay').textContent = "When Strava's Year in Sport is out, you'll get an email or text to add your stats and pay.";
+    $('#stepNextT').textContent = 'Your bottle goes into production'; $('#stepNextS').textContent = 'It ships about 2 weeks after you pay.';
+  } else {
+    $('#stepOneT').textContent = 'Order submitted'; $('#stepOneS').textContent = 'Got it. Details are saved.';
+    $('#stepNowT').textContent = 'Payment pending'; $('#stepNextT').textContent = 'Payment received';
+    $('#stepNextS').textContent = "I'll email you when it lands and start your bottle.";
+    $('#stepPay').textContent = `Send ${money(p.total)} with “${note}” in the note. Nothing has been charged yet.`;
+  }
+  const base = location.origin === 'null' ? location.href.split(/[?#]/)[0] : location.origin + location.pathname;
+  const gl = (o.gifts || []).map((g, i) => ({ n: i + 1, url: `${base}?gift=${g.token}` }));
+  $('#giftLinks').innerHTML = rsv && gl.length ? `<p class="sub">🎁 When it's time, you'll add your friends' details and choose delivery or shipping for each gift.</p>` : gl.length ? `<div class="giftlinks"><h3>🎁 Your gift link${gl.length > 1 ? 's' : ''}</h3><p class="sub tight">Send each link to the person it's for. They pick their own stats and give their address — they never see prices. (Saved in your confirmation email too.)${rsv ? ' <b>Hold these until Strava\'s Year in Sport is out</b>, so your friend has their stats to add.' : ''}</p>` +
+    gl.map((g) => `<div class="copyrow"><span class="mono">Gift ${g.n}</span><button type="button" data-c="${esc(g.url)}">Copy link</button>${navigator.share ? `<button type="button" data-share="${esc(g.url)}">Share…</button>` : ''}</div>`).join('') + '</div>' : '';
+  if (o.demo && gl.length && !rsv) $('#giftLinks').insertAdjacentHTML('beforeend', gl.map((g, i) => `<div class="copyrow"><button type="button" data-preview="${esc(o.gifts[i].token)}">▶ Preview what friend ${g.n} sees</button></div>`).join(''));
+  $('#giftLinks').querySelectorAll('[data-preview]').forEach((b) => (b.onclick = () => { location.hash = 'gift=' + b.dataset.preview; location.reload(); }));
+  $('#giftLinks').querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => copy(b.dataset.c, b)));
+  $('#giftLinks').querySelectorAll('[data-share]').forEach((b) => (b.onclick = () => navigator.share({ title: 'A gift for you', text: 'I got you something — open it here:', url: b.dataset.share }).catch(() => {})));
+  let h = `<p style="margin:8px 0"><b>To finish:</b> pay <b>${money(p.total)}</b> and put <b>${esc(note)}</b> in the payment note so I can match it.</p>`;
+  if (pay.venmo) {
+    h += `<a class="payb" target="_blank" rel="noopener" href="https://venmo.com/${encodeURIComponent(pay.venmo)}?txn=pay&amount=${p.total}&note=${encodeURIComponent(note)}">Pay ${money(p.total)} on Venmo</a>`;
+    h += `<ol class="paylist"><li>Open Venmo → Pay → search <b>@${esc(pay.venmo)}</b></li><li>Amount: <b>${money(p.total)}</b></li><li>Note: <b>${esc(note)}</b></li></ol>`;
+    h += `<div class="copyrow"><button type="button" data-c="${esc(note)}">Copy note</button><button type="button" data-c="${p.total}">Copy amount</button></div>`;
+  }
+  const others = [['zelle', 'Zelle'], ['paypal', 'PayPal'], ['cashapp', 'Cash App']].filter(([k]) => pay[k]);
+  if (others.length) h += '<ul class="paylist">' + others.map(([k, n]) => `<li>${n}: <b>${esc(pay[k])}</b> (note: ${esc(note)})</li>`).join('') + '</ul>';
+  if (rsv) h = '';
+  $('#payBox').innerHTML = h;
+  $('#payBox').querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => copy(b.dataset.c, b)));
+  const lines = [o.summary, '', p.count > 1 ? `Bottles: ${p.count} × ${money(p.unit)} = ${money(p.original)}` : `Bottle: ${money(p.original)}`];
+  if (p.discount) lines.push(`Discount (${p.code}, ${p.percent}%): −${money(p.discount)}`);
+  lines.push(`Shipping: ${p.shipping ? money(p.shipping) : 'free'}`, rsv ? `ESTIMATED TOTAL (nothing due yet): ${money(p.total)}` : `TOTAL DUE: ${money(p.total)}`);
+  $('#summary').textContent = lines.join('\n');
+  $('#turn').textContent = (o.demo ? 'Demo mode: this order is saved only in this browser. ' : 'A copy of this summary was emailed to you. ') + (rsv ? "You'll get an email or text when it's time to add your stats and pay." : 'I start your order once payment arrives. This is just a mockup — your actual bottle will vary slightly.');
+  $('#done').hidden = false;
+}
+$('#doneClose').onclick = () => ($('#done').hidden = true);
+
+/* ---------- static content from config ---------- */
+$('#shopName').textContent = CFG.shopName || 'Your Year in Sports';
+document.title = CFG.shopName || 'Your Year in Sports';
+const I = CFG.intro || {};
+$('#introEyebrow').textContent = I.eyebrow || ''; $('#introEyebrow').hidden = !I.eyebrow; $('#introTitle').textContent = I.title || ''; $('#introBody').textContent = I.body || '';
+(CFG.photos || []).forEach((p) => { const im = new Image(); im.src = p.src; im.alt = p.alt || ''; im.loading = 'lazy'; im.onerror = () => im.remove(); $('#gallery').appendChild(im); });
+if (!(CFG.photos || []).length) $('#gallerySec').hidden = true;
+const specs = (CFG.specs || []).filter((s) => s.value);
+$('#specs').innerHTML = specs.map((s) => `<dt>${esc(s.label)}</dt><dd>${esc(s.value)}</dd>`).join('');
+$('#care').innerHTML = (CFG.care || []).map((t) => `<li>${esc(t)}</li>`).join('');
+$('#policyBody').innerHTML = (CFG.policies || []).map((p) => `<h4>${esc(p.title)}</h4><p>${esc(p.text)}</p>`).join('') + (CFG.contactEmail ? `<p>Questions? ${esc(CFG.contactEmail)}</p>` : '');
+
+const ST = CFG.story;
+if (ST) {
+  $('#storyTitle').textContent = ST.title || '';
+  $('#storyBody').innerHTML = (ST.body || []).map((t) => `<p>${esc(t)}</p>`).join('');
+  $('#storyFoot').textContent = ST.footer || '';
+  $('#story').hidden = false;
+}
+// shrink the pinned bottle a little once the visitor starts scrolling
+let ticking = false;
+window.addEventListener('scroll', () => { if (ticking) return; ticking = true; requestAnimationFrame(() => { document.body.classList.toggle('scrolled', window.scrollY > 420); ticking = false; }); }, { passive: true });
+
+/* ---------- init ---------- */
+$('#name').value = state.name; $('#giftMessage').value = GIFT_DEFAULT;
+statRows(); customStatRows(); raceRows(); pillRows(); badgeRows(); renderBill(); renderEta();
+
+async function loadLive() {
+  if (!CFG.orderEndpoint) return;
+  try {
+    const j = await (await fetch(`${CFG.orderEndpoint}?action=config`)).json();
+    if (j && j.ok) {
+      live.price = j.price; live.shipPrice = (j.shipping.find((s) => s.id === 'ship') || { price: live.shipPrice }).price;
+      if (j.reserve) live.reserve = Object.assign({}, live.reserve, j.reserve);
+      live.open = j.open; live.closedMessage = j.closedMessage; live.maxStickers = j.maxStickers || live.maxStickers;
+    }
+  } catch (e) {}
+  if (!live.open && !giftMode) { const b = $('#closedBanner'); b.textContent = live.closedMessage || 'Orders are paused right now.'; b.hidden = false; }
+  renderBill(); layout && updateMeter();
+}
+
+(async () => {
+  await Promise.all([loadLive(), ensureFonts(), setHeroImage(CFG.heroArt)]);
+  layout = layoutBottle(buildItems(state));
+  renderBand(texCanvas, layout, 220);
+  drawFlat();
+  bottle = createBottle($('#stage'), texCanvas);
+  $('#stage').addEventListener('pointerdown', () => $('#stage').classList.add('touched'));
+  updateMeter(); renderBill();
+  const fs = $('#flatScroll'); fs.scrollLeft = flatLoop.P + (flatLoop.P - fs.clientWidth) / 2;
+  const sp = new URLSearchParams(location.search);
+  const ref = sp.get('code') || sp.get('ref') || sp.get('discount') || store.get('ys_code');
+  if (ref && !giftMode) applyCode(ref, { fromUrl: !!(sp.get('code') || sp.get('ref') || sp.get('discount')) });
+  if (giftMode) await initGift();
+  window.__ys = { get state() { return state; }, get layout() { return layout; }, set: (s) => { state = s; statRows(); customStatRows(); raceRows(); pillRows(); badgeRows(); redraw(); } };
+})();
+
+/* ---------- flip-word line (top of page) ---------- */
+{
+  const IN = CFG.intro || {}, T = IN.tagline;
+  if (T && T.words) {
+    $('#tagBefore').textContent = T.before; $('#tagAfter').textContent = T.after;
+    const f = $('#tagFlip'), words = T.words; let wi = 0; f.textContent = words[0]; $('#introTag').hidden = false;
+    if (words.length > 1 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => { f.classList.add('out'); setTimeout(() => { wi = (wi + 1) % words.length; f.textContent = words[wi]; f.classList.remove('out'); }, 260); }, 2200);
+  }
+}

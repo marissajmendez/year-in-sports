@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Orders &amp; gang sheet</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.wrap{max-width:1180px;margin:0 auto;padding:18px 14px 80px}
+.gate{max-width:420px;margin:12vh auto}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.bar button,.btn{border:0;border-radius:12px;background:var(--ink);color:#fff;font:800 17px 'Fraunces';letter-spacing:.05em;text-transform:uppercase;padding:11px 16px;cursor:pointer}
+.btn.alt{background:#fff;color:var(--ink);border:1.5px solid var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.oc{background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.oc.sel{border-color:var(--ink)}
+.oc canvas{width:100%;height:auto;border-radius:8px;background:repeating-conic-gradient(#f4f4f4 0 25%,#fff 0 50%) 0 0/12px 12px}
+.oc h3{margin:0;font:800 20px 'Fraunces';text-transform:uppercase;display:flex;gap:8px;align-items:center}
+.oc small{color:var(--mut)}
+.oc select{width:auto;padding:5px 8px;font-size:14px}
+.oc details{font-size:13px}.oc pre{white-space:pre-wrap;margin:6px 0 0;font:12px/1.5 ui-monospace,monospace;background:#faf8f4;padding:8px;border-radius:8px}
+.stats{display:flex;gap:18px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin:12px 0}
+.stats b{font:800 26px 'Fraunces';display:block}.stats span{font-size:12px;color:var(--mut)}
+#sheet{width:100%;height:auto;border:1px solid var(--line);border-radius:10px;background:repeating-conic-gradient(#f4f4f4 0 25%,#fff 0 50%) 0 0/16px 16px}
+.tag{font:700 11px 'Inter';padding:3px 8px;border-radius:99px;background:#eee;text-transform:uppercase;letter-spacing:.05em}
+.tag.Paid{background:#d9f2d5}.tag.Payment-pending{background:#fde9b8}.tag.Cancelled{background:#f5d0cc}
+.ctl{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0}.ctl .f{margin:0 0 10px;min-width:120px}
+.codes{width:100%;border-collapse:collapse;font-size:14px}.codes td,.codes th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+.warn{background:#fff3e8;border:1px solid #f5cfa6;border-radius:10px;padding:8px 10px;font-size:13px;color:#8a4a10}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="gate" class="gate card">
+    <h2>Admin</h2>
+    <p class="sub">Enter your admin key (the ADMIN_KEY you set in the Apps Script). It's kept only for this browser tab.</p>
+    <input id="key" type="password" placeholder="Admin key" autocomplete="off">
+    <button class="btn" id="go" style="margin-top:10px;width:100%">Open orders</button>
+    <p class="err" id="gerr" hidden></p>
+  </div>
+
+  <div id="app" hidden>
+    <h2 style="font-size:30px">Orders &amp; gang sheet</h2>
+    <div class="bar">
+      <button id="reload">Refresh</button>
+      <label class="chip" style="font-style:normal"><input type="checkbox" id="showAll" style="width:auto"> show shipped/printed</label>
+      <span class="sub" id="msg" style="margin:0"></span>
+    </div>
+    <div class="card" id="controls" style="margin-bottom:14px" hidden>
+      <h2>Shop controls</h2>
+      <div class="ctl">
+        <label class="chip" style="font-style:normal"><input type="checkbox" id="openToggle" style="width:auto"> accepting new orders</label>
+        <span class="sub" id="openInfo" style="margin:0"></span>
+      </div>
+      <div class="ctl">
+        <label class="f">Price ($)<input id="sPrice" inputmode="decimal"></label>
+        <label class="f">Shipping ($)<input id="sShip" inputmode="decimal"></label>
+        <label class="f">Auto-pause at N open orders <em>(0 = never)</em><input id="sMaxOpen" inputmode="numeric"></label>
+        <label class="f">Max stickers per bottle<input id="sMaxSt" inputmode="numeric"></label>
+        <label class="f">Site address <em>(so gift links can be emailed)</em><input id="sSite" placeholder="https://yourdomain.com/"></label>
+        <button class="btn" id="saveSettings" style="align-self:flex-end;margin-bottom:10px">Save</button>
+      </div>
+      <h3 style="margin:10px 0 6px;font:800 18px 'Fraunces';text-transform:uppercase">Discount codes</h3>
+      <table class="codes" id="codes"></table>
+      <div class="ctl" style="margin-top:8px">
+        <label class="f">New code<input id="nCode" placeholder="FRIENDS25" style="text-transform:uppercase"></label>
+        <label class="f">% off<input id="nPct" inputmode="numeric" placeholder="25"></label>
+        <label class="f">Expires <em>(optional)</em><input id="nExp" type="date"></label>
+        <button class="btn" id="addCode" style="align-self:flex-end;margin-bottom:10px">Add code</button>
+      </div>
+    </div>
+    <div class="grid" id="orders"></div>
+
+    <h2 style="margin-top:28px">Gang sheet <small class="sub" style="font-size:13px;text-transform:none;letter-spacing:0">22" wide, grows as you add orders · only Paid orders are ticked by default</small></h2>
+    <p class="warn" id="unpaidWarn" hidden></p>
+    <div class="stats" id="stats"></div>
+    <div class="bar">
+      <label class="f" style="margin:0">Print resolution
+        <select id="ppi" style="width:auto"><option value="300">300 dpi (print)</option><option value="200">200 dpi</option><option value="150">150 dpi (quick test)</option></select></label>
+      <label class="chip" style="font-style:normal"><input type="checkbox" id="labels" style="width:auto"> order labels on preview</label>
+      <button id="dl">Download sheet (PNG)</button>
+      <button class="btn alt" id="mark">Mark selected "On sheet"</button>
+    </div>
+    <canvas id="sheet"></canvas>
+  </div>
+</div>
+<script src="config.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

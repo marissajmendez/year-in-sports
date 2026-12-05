@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Your Year in Sports</title>
+<meta name="description" content="Design your custom stat-sticker water bottle and see it spin.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span id="shopName">Your Year in Sports</span></div>
+  <div class="price"><b id="priceTop">$0</b><small id="priceSub">custom bottle</small></div>
+</header>
+<div class="banner" id="closedBanner" hidden></div>
+<div class="banner ok" id="refBanner" hidden></div>
+
+<div class="giftbar" id="giftBar" hidden>
+  <p class="eyebrow">A gift for you</p>
+  <h1 id="giftTitle">You've been sent a gift</h1>
+  <p id="giftMsg"></p>
+  <p class="sub">Add your name, stats and races below, watch your bottle come together, then send it. Nothing to pay.</p>
+</div>
+
+<section class="intro" id="intro">
+  <p class="eyebrow" id="introEyebrow"></p>
+  <h1 id="introTitle"></h1>
+  <p id="introBody"></p>
+</section>
+
+
+<main class="layout">
+  <section class="preview" aria-label="Bottle preview">
+    <div class="stage" id="stage">
+      <div class="hint" id="hint"><span>⟵</span> drag to spin <span>⟶</span></div>
+    </div>
+    <div class="flat">
+      <div class="flat-head"><b>Flat view</b><span>every sticker, laid out</span></div>
+      <div class="flat-scroll" id="flatScroll"><div class="flat-row" id="flatRow"><canvas id="flat"></canvas></div></div>
+      <p class="scrollhint">← swipe sideways · the dashed line marks where it starts over →</p>
+    </div>
+    <p class="disclaimer">This is just a mockup — your actual bottle will vary slightly.</p>
+  </section>
+
+  <form class="controls" id="orderForm" autocomplete="on" novalidate>
+    <div class="card">
+      <h2><i>1</i> Your bottle</h2>
+      <label class="f">Name on bottle <em>(first name shows on the sticker)</em><input id="name" maxlength="28" placeholder="Your Name"></label>
+      <p class="namehint" id="nameHint" hidden>Add a name to save this bottle.</p>
+      <div class="palrow"><span>Colors</span><div id="palRows" class="pals mini"></div></div>
+    </div>
+
+    <details class="card extras" id="extras">
+      <summary><h2><i>2</i> Make it yours <small class="opt">optional</small></h2></summary>
+      <p class="sub">Tap to add. The numbers on the bottle are samples <button type="button" class="link" id="clearStats">clear samples</button></p>
+      <div id="statsBlock">
+      <div class="sub tight sec">Your stats</div>
+      <p class="statsnote" id="statsNote" hidden>You'll add your real stats when Strava's Year in Sport is out.</p>
+      <div class="meter" id="meter"></div>
+      <div id="statRows"></div>
+      <div id="customStats"></div>
+      <button type="button" class="ghost" id="addStat">+ Add a custom stat</button>
+      </div>
+
+      <div class="sub tight sec">Your races <small>one badge per race, kept short</small></div>
+      <div id="raceRows"></div>
+      <button type="button" class="ghost" id="addRace">+ Add a race</button>
+      <div class="note" id="capNote" hidden></div>
+
+      <div class="sub tight sec">Activities</div>
+      <div id="actRows" class="chips"></div>
+      <div class="sub tight sec">Milestones this year</div>
+      <div id="mileRows" class="chips"></div>
+      <div class="sub tight sec">Phrases</div>
+      <div id="pillRows" class="chips"></div>
+      <div class="sub tight sec">Club, team or saying</div>
+      <div id="clubRows" class="chips"></div>
+    </details>
+
+    <div class="card order">
+      <h2><i>3</i> <span id="orderTitle">Your order</span></h2>
+      <div class="etatop" id="etaTop" hidden></div>
+
+      <div class="row2"><label class="f grow">Your name *<input id="cName" name="name" autocomplete="name" required></label></div>
+      <div class="row2">
+        <label class="f grow">Email *<input id="cEmail" name="email" type="email" autocomplete="email" required></label>
+        <label class="f grow">Phone <em>(for order updates)</em><input id="cPhone" name="tel" type="tel" autocomplete="tel"></label>
+      </div>
+
+      <div class="cart" id="cartBox">
+        <div class="carthead"><h3>🛒 Your cart</h3><span id="cartCount"></span></div>
+        <ul id="cartList"></ul>
+        <div class="cartbtns">
+          <button type="button" class="ghost" id="addToCart">+ Save this bottle &amp; design another</button>
+          <button type="button" class="ghost" id="addGift">🎁 Gift a bottle to a friend</button>
+        </div>
+        <p class="codemsg" id="cartMsg" hidden></p>
+        <p class="sub tight" id="giftHelp" hidden></p>
+        <label class="f" id="giftMsgWrap" hidden>Message for your friend <em>(optional, shown when they open the gift)</em><textarea id="giftMessage" rows="2" maxlength="240" placeholder="Happy Holidays! Can't wait to see this on your next long run."></textarea></label>
+      </div>
+
+      <div class="eta" id="eta" hidden></div>
+
+      <div class="codebox" id="codeBox">
+        <label class="f grow" style="margin:0">Discount code <em>(optional)</em>
+          <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. FRIENDS25"></label>
+        <button type="button" class="apply" id="applyCode">Apply</button>
+      </div>
+      <p class="codemsg" id="codeMsg" hidden></p>
+      <p class="perk" id="perk" hidden></p>
+
+      <div id="shipRows" class="radios"></div>
+
+      <div class="bill" id="bill"></div>
+      <fieldset class="pp" id="ppWrap" hidden>
+        <legend>What feels fair for this bottle?</legend>
+        <p class="sub tight">Reserving is free and the price isn't locked in. This just helps me plan. I'll confirm the final price before you pay.</p>
+        <div class="ppopts" id="ppOpts"></div>
+      </fieldset>
+
+      <div id="addrWrap">
+        <label class="f">Street address<input id="aStreet" autocomplete="address-line1"></label>
+        <div class="row3">
+          <label class="f grow">City<input id="aCity" autocomplete="address-level2"></label>
+          <label class="f w70">State<input id="aState" autocomplete="address-level1" maxlength="2"></label>
+          <label class="f w100">ZIP<input id="aZip" autocomplete="postal-code" inputmode="numeric"></label>
+        </div>
+      </div>
+      <label class="f" id="payWrap">How are you paying?
+        <select id="payMethod"></select>
+      </label>
+      <label class="f">Anything else I should know? <em>(optional)</em><textarea id="notes" rows="2" maxlength="500"></textarea></label>
+      <input id="hp" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
+
+      <details class="policy">
+        <summary>Cancellation, refund &amp; replacement policy</summary>
+        <div id="policyBody"></div>
+      </details>
+      <label class="agree"><input type="checkbox" id="agree"> <span>I've reviewed the policies. I understand my bottle is personalized and made to order.</span></label>
+
+      <p class="disclaimer inline">This is just a mockup — your actual bottle will vary slightly.</p>
+      <p class="steps-note" id="stepsNote">Placing the order <b>doesn't charge you</b>. You'll pay by Venmo next, and I start your bottle once payment arrives.</p>
+      <button class="submit" id="submitBtn" type="submit">Place order</button>
+      <p class="err" id="err" hidden></p>
+    </div>
+  </form>
+</main>
+
+<section class="info">
+  <div class="info-grid">
+    <div class="card"><h2>Details</h2><dl id="specs"></dl></div>
+    <div class="card"><h2>Care</h2><ul id="care"></ul></div>
+  </div>
+</section>
+
+<section class="gallery-sec" id="gallerySec">
+<div class="card">
+  <h2>Finished bottles <span class="yr">2025</span></h2>
+  <p class="sub">Examples from last year's batch. Yours will say 2026, on the same bottle or an equivalent.</p>
+  <div class="gallery" id="gallery" aria-label="Photos of finished bottles"></div>
+</div>
+</section>
+
+<section class="story" id="story" hidden>
+  <div class="story-card">
+    <h2 id="storyTitle"></h2>
+    <div id="storyBody"></div>
+    <p class="foot" id="storyFoot"></p>
+  </div>
+</section>
+<section class="closing"><p class="introtag" id="introTag" hidden>“<span id="tagBefore"></span> <span class="flip" id="tagFlip"></span> <span id="tagAfter"></span>”</p></section>
+
+<div class="unwrap" id="unwrap" hidden aria-label="Gift">
+  <button type="button" class="skip" id="unwrapSkip">Skip</button>
+  <div class="uw-scene" id="uwScene">
+    <div class="uw-conf" id="uwConf"></div>
+    <div class="uw-bottle" aria-hidden="true">
+      <svg viewBox="0 0 80 200" width="90"><rect x="28" y="4" width="24" height="16" rx="5" fill="#2a2420"/><path d="M26 22h28c4 0 6 3 6 8v146c0 10-6 16-14 16H34c-8 0-14-6-14-16V30c0-5 2-8 6-8z" fill="#cfe3e6" fill-opacity=".75" stroke="#9e2a54" stroke-width="2"/><rect x="21" y="70" width="38" height="70" rx="6" fill="#9e2a54"/><text x="40" y="112" font-size="9" fill="#fff" text-anchor="middle" font-family="sans-serif" font-weight="700">YOURS</text></svg>
+    </div>
+    <button type="button" class="uw-box" id="uwBox" aria-label="Open your gift">
+      <div class="cube">
+        <i class="f front"></i><i class="f back"></i><i class="f left"></i><i class="f right"></i><i class="f bottom"></i>
+        <div class="lid"><i class="f front"></i><i class="f back"></i><i class="f left"></i><i class="f right"></i><i class="f top"></i></div>
+      </div>
+    </button>
+  </div>
+  <p class="uw-cap" id="uwCap">A gift is waiting for you.<br><b>Tap the box to open it</b></p>
+</div>
+
+<div class="done" id="giftDone" hidden>
+  <div class="done-card">
+    <div class="check">✓</div>
+    <h2>Your design is in!</h2>
+    <p class="sub" id="giftDoneText"></p>
+    <pre id="giftSummary"></pre>
+    <p class="sub">This is just a mockup — your actual bottle will vary slightly.</p>
+    <button class="ghost" id="giftDoneClose">Back to my bottle</button>
+  </div>
+</div>
+
+<div class="done" id="done" hidden>
+  <div class="done-card">
+    <div class="check">✓</div>
+    <h2 id="doneTitle">Order submitted</h2>
+    <p id="doneId" class="mono"></p>
+    <ol class="stepper" id="stepper">
+      <li class="s done-s"><b id="stepOneT">Order submitted</b><span id="stepOneS">Got it. Details are saved.</span></li>
+      <li class="s now"><b id="stepNowT">Payment pending</b><span id="stepPay"></span></li>
+      <li class="s" id="stepThree"><b id="stepNextT">Payment received</b><span id="stepNextS">I'll email you when it lands and start your bottle.</span></li>
+    </ol>
+    <div id="giftLinks"></div>
+    <div id="payBox"></div>
+    <details class="policy" open><summary>Your order summary</summary><pre id="summary"></pre></details>
+    <p id="turn" class="sub"></p>
+    <button class="ghost" id="doneClose">Back to my bottle</button>
+  </div>
+</div>
+<button type="button" class="cartbar" id="cartBar" hidden></button>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

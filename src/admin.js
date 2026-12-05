@@ -1,0 +1,162 @@
+import { buildItems, layoutBottle, renderBand, packGang, renderGang, ensureFonts, setHeroImage } from './stickers.js';
+const CFG = window.BOTTLE_CONFIG || {};
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const money = (n) => '$' + (Number.isInteger(Number(n)) ? Number(n) : Number(n).toFixed(2));
+function reservedTally() {
+  const r = orders.filter((o) => o.status === 'Reserved'); if (!r.length) return '';
+  const pts = {}; r.forEach((o) => { if (o.pricePoint) pts[o.pricePoint] = (pts[o.pricePoint] || 0) + 1; });
+  const tally = Object.keys(pts).sort((x, y) => x - y).map((k) => `$${k}: ${pts[k]}`).join(', ');
+  return `${r.length} reserved bottle${r.length === 1 ? '' : 's'}${tally ? ` (would pay — ${tally})` : ''} · `;
+}
+const isUnpaid = (o) => o.status === 'Payment pending' || o.status === 'Reserved';
+let STATUSES = ['Reserved', 'Payment pending', 'Paid', 'On sheet', 'Printed', 'Shipped', 'Cancelled'];
+let orders = [], selected = new Set(), key = sessionStorage.getItem('bottle_admin_key') || '', server = null, pack;
+
+async function api(action, extra = {}) {
+  const r = await fetch(CFG.orderEndpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, key, ...extra }) });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || 'Request failed');
+  return j;
+}
+const flashMsg = (m) => { $('#msg').textContent = m; };
+
+async function load() {
+  flashMsg('Loading…');
+  if (CFG.orderEndpoint) {
+    server = await api('admin_state'); orders = server.orders; STATUSES = server.statuses || STATUSES;
+  } else {
+    orders = JSON.parse(localStorage.getItem('bottle_orders') || '[]');
+  }
+  orders.forEach((o) => { if (typeof o.design === 'string') { try { o.design = JSON.parse(o.design); } catch (e) { o.design = null; } } o.status = o.status || 'Payment pending'; });
+  selected = new Set(orders.filter((o) => o.status === 'Paid' && o.design).map((o) => o.orderId));   // paid only, by default
+  flashMsg(`${orders.length} orders${CFG.orderEndpoint ? '' : ' (demo mode — from this browser)'} · ${orders.filter((o) => o.status === 'Paid').length} paid, ready for the sheet`);
+  renderControls(); renderOrders(); rebuild();
+}
+
+function renderControls() {
+  $('#controls').hidden = !server;
+  if (!server) return;
+  const s = server.settings;
+  $('#openToggle').checked = s.open;
+  $('#openInfo').textContent = reservedTally() + `${server.openCount} open order${server.openCount === 1 ? '' : 's'} (not yet shipped/cancelled)` + (s.open && s.maxOpenOrders && server.openCount >= s.maxOpenOrders ? ' — auto-paused: limit reached' : '');
+  $('#sPrice').value = s.price; $('#sShip').value = s.shippingCost; $('#sMaxOpen').value = s.maxOpenOrders; $('#sMaxSt').value = s.maxStickers; $('#sSite').value = s.siteUrl || '';
+  $('#codes').innerHTML = '<tr><th>Code</th><th>% off</th><th>Expires</th><th>Used</th><th>Active</th></tr>' + server.codes.map((c) =>
+    `<tr><td><b>${esc(c.code)}</b></td><td>${c.percent}%</td><td>${esc(c.expires || '—')}</td><td>${c.used}</td><td><input type="checkbox" data-code="${esc(c.code)}" ${c.active ? 'checked' : ''} style="width:auto"></td></tr>`).join('');
+  $('#codes').querySelectorAll('[data-code]').forEach((cb) => (cb.onchange = async () => {
+    const c = server.codes.find((x) => x.code === cb.dataset.code);
+    try { await api('save_code', { code: { ...c, active: cb.checked } }); flashMsg(`${c.code} ${cb.checked ? 'activated' : 'deactivated'}`); await load(); } catch (e) { flashMsg(e.message); cb.checked = !cb.checked; }
+  }));
+}
+$('#openToggle').onchange = async (e) => { try { await api('set_setting', { name: 'ORDERS_OPEN', value: e.target.checked ? 'TRUE' : 'FALSE' }); flashMsg(e.target.checked ? 'Orders are open' : 'New orders paused'); await load(); } catch (x) { flashMsg(x.message); e.target.checked = !e.target.checked; } };
+$('#saveSettings').onclick = async () => {
+  try {
+    for (const [n, id] of [['PRICE', '#sPrice'], ['SHIPPING_COST', '#sShip'], ['MAX_OPEN_ORDERS', '#sMaxOpen'], ['MAX_STICKERS', '#sMaxSt']]) {
+      const v = Number($(id).value); if (!(v >= 0) || Number.isNaN(v)) throw new Error('Enter valid numbers');
+      await api('set_setting', { name: n, value: v });
+    }
+    await api('set_setting', { name: 'SITE_URL', value: $('#sSite').value.trim() });
+    flashMsg('Settings saved'); await load();
+  } catch (e) { flashMsg(e.message); }
+};
+$('#addCode').onclick = async () => {
+  try { await api('save_code', { code: { code: $('#nCode').value, percent: $('#nPct').value, active: true, expires: $('#nExp').value } }); $('#nCode').value = $('#nPct').value = $('#nExp').value = ''; flashMsg('Code saved'); await load(); } catch (e) { flashMsg(e.message); }
+};
+
+const sameCart = (o) => orders.filter((x) => (x.cartId || x.orderId) === (o.cartId || o.orderId));
+const cartTag = (o) => (sameCart(o).length > 1 ? ` <i>(bottle ${o.bottleNo || sameCart(o).indexOf(o) + 1} of ${sameCart(o).length} in ${esc(o.cartId)})</i>` : '');
+function priceText(o) {
+  const per = o.code ? `${money(o.originalPrice)} − ${money(o.discount)} (${esc(o.code)})` : money(o.originalPrice || 0);
+  return o.total !== '' && o.total !== undefined ? `${per} + ${money(o.shippingCost || 0)} ship = <b>${money(o.total)}</b>${sameCart(o).length > 1 ? ' (whole order)' : ''}` : `${per} each (order total is on its first bottle)`;
+}
+function giftCard(o) {
+  const d = document.createElement('div'); d.className = 'oc';
+  const link = o.giftToken ? `${location.origin === 'null' ? '' : location.origin}${location.pathname.replace(/[^/]*$/, '')}index.html?gift=${o.giftToken}` : '';
+  d.innerHTML = `<h3>🎁 Gift — waiting on recipient <span class="tag ${esc(String(o.status).replace(/ /g, '-'))}">${esc(o.status)}</span></h3>
+    <small>${esc(o.orderId)}${cartTag(o)} · from ${esc(o.customerName)} (${esc(o.email)})<br>${priceText(o)}<br>Gift shipping already paid. Won't be printed until they enter their stats.</small>`;
+  const row = document.createElement('div'); row.className = 'ctl';
+  if (link) { const b = document.createElement('button'); b.className = 'btn'; b.style.padding = '6px 12px'; b.textContent = 'Copy gift link'; b.onclick = () => navigator.clipboard.writeText(link).then(() => (b.textContent = 'Copied ✓')); row.appendChild(b); }
+  if (isUnpaid(o)) { const b = document.createElement('button'); b.className = 'btn'; b.style.padding = '6px 12px'; b.textContent = 'Mark paid'; b.onclick = () => setStatus([o.orderId], 'Paid'); row.appendChild(b); }
+  d.appendChild(row); return d;
+}
+
+function renderOrders() {
+  const showAll = $('#showAll').checked;
+  const g = $('#orders'); g.innerHTML = '';
+  orders.filter((o) => showAll || !['Printed', 'Shipped', 'Cancelled'].includes(o.status)).forEach((o) => {
+    if (!o.design) { g.appendChild(giftCard(o)); return; }
+    const lay = layoutBottle(buildItems(o.design));
+    const c = document.createElement('canvas'); renderBand(c, lay, 60, { shiftHalf: true });
+    const d = document.createElement('div'); d.className = 'oc' + (selected.has(o.orderId) ? ' sel' : '');
+    const paid = !isUnpaid(o) && o.status !== 'Cancelled';
+    const price = priceText(o);
+    d.innerHTML = `<h3><input type="checkbox" style="width:auto" ${selected.has(o.orderId) ? 'checked' : ''}> ${esc(o.bottleName)} <span class="tag ${esc(String(o.status).replace(/ /g, '-'))}">${esc(o.status)}</span></h3>
+      <small>${esc(o.orderId)}${cartTag(o)} · ${o.kind === 'Gift' ? `🎁 from ${esc(o.customerName)} (${esc(o.email)}) → ${esc(o.recipientName || '')} ${esc(o.recipientEmail || '')}` : `${esc(o.customerName)} · ${esc(o.email)}`}<br>${price} via ${esc(o.payMethod)}<br>${o.address ? 'Ship: ' + esc(o.address) : 'Local pickup'}${o.notes ? '<br>Note: ' + esc(o.notes) : ''}</small>`;
+    d.insertBefore(c, d.children[1]);
+    const row = document.createElement('div'); row.className = 'ctl';
+    const sel = document.createElement('select'); sel.innerHTML = STATUSES.map((s) => `<option ${s === o.status ? 'selected' : ''}>${s}</option>`).join('');
+    sel.onchange = async () => { await setStatus([o.orderId], sel.value); };
+    row.appendChild(sel);
+    if (isUnpaid(o)) { const b = document.createElement('button'); b.className = 'btn'; b.style.padding = '6px 12px'; b.textContent = 'Mark paid'; b.onclick = () => setStatus([o.orderId], 'Paid', true); row.appendChild(b); }
+    d.appendChild(row);
+    const det = document.createElement('details'); det.innerHTML = `<summary>${o.stickerCount} stickers — what to make</summary><pre>${esc(o.stickerSummary || '')}</pre>`; d.appendChild(det);
+    d.querySelector('input').onchange = (e) => { e.target.checked ? selected.add(o.orderId) : selected.delete(o.orderId); d.classList.toggle('sel', e.target.checked); rebuild(); };
+    g.appendChild(d);
+  });
+  if (!g.children.length) g.innerHTML = '<p class="sub">No open orders yet.</p>';
+}
+
+async function setStatus(ids, status, autoSelect = false) {
+  ids = [...ids];
+  try {
+    if (CFG.orderEndpoint) await api('status', { orderIds: ids, status });
+    const hit = new Set(ids);
+    if (status === 'Paid') orders.filter((o) => ids.includes(o.orderId)).forEach((o) => sameCart(o).forEach((x) => isUnpaid(x) && hit.add(x.orderId)));
+    orders.forEach((o) => hit.has(o.orderId) && (o.status = status));
+    ids = [...hit];
+    if (!CFG.orderEndpoint) localStorage.setItem('bottle_orders', JSON.stringify(orders));
+    if (status === 'Paid') ids.forEach((id) => { const o = orders.find((x) => x.orderId === id); if (o && o.design) selected.add(id); });
+    if (status === 'Cancelled') ids.forEach((id) => selected.delete(id));
+    if (server) { server.openCount = orders.filter((o) => !['Shipped', 'Cancelled'].includes(o.status)).length; renderControls(); }
+    renderOrders(); rebuild();
+  } catch (e) { flashMsg(e.message); }
+}
+
+function rebuild() {
+  const entries = [];
+  orders.filter((o) => selected.has(o.orderId) && o.design).forEach((o) => {
+    const lay = layoutBottle(buildItems(o.design));
+    lay.placements.forEach((p) => entries.push({ orderId: o.orderId, item: p.item, scale: p.scale }));
+    lay.overflow.forEach((it) => entries.push({ orderId: o.orderId, item: it, scale: 0.8 }));
+  });
+  pack = packGang(entries);
+  const unpaid = orders.filter((o) => selected.has(o.orderId) && isUnpaid(o));
+  const w = $('#unpaidWarn'); w.hidden = !unpaid.length; w.textContent = unpaid.length ? `${unpaid.length} selected order(s) are not marked Paid yet: ${unpaid.map((o) => o.orderId).join(', ')}. Don't print them until payment lands.` : '';
+  const sq = pack.height * pack.sheetW, used = pack.boxes.reduce((a, b) => a + b.w * b.h, 0);
+  $('#stats').innerHTML = `<div><b>${selected.size}</b><span>orders</span></div><div><b>${entries.length}</b><span>stickers</span></div>
+    <div><b>22" × ${pack.height.toFixed(1)}"</b><span>sheet size (round up to the length you order)</span></div><div><b>${Math.round((used / sq) * 100)}%</b><span>filled</span></div>`;
+  draw();
+  window.__admin = { entries: entries.length, orders: selected.size, height: pack.height };
+}
+function draw() { if (pack) renderGang($('#sheet'), pack, 40, { labels: $('#labels').checked }); }
+
+$('#labels').onchange = draw; $('#showAll').onchange = renderOrders;
+$('#reload').onclick = () => load().catch((e) => flashMsg(e.message));
+$('#dl').onclick = () => {
+  if (!pack || !pack.boxes.length) return alert('Select at least one order first.');
+  const ppi = Number($('#ppi').value);
+  if (ppi * pack.height > 16000) return alert('Sheet is too tall for this resolution in the browser — pick a lower dpi.');
+  const c = document.createElement('canvas'); renderGang(c, pack, ppi);
+  c.toBlob((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `gang-sheet-22x${Math.ceil(pack.height)}-${new Date().toISOString().slice(0, 10)}.png`; a.click(); }, 'image/png');
+};
+$('#mark').onclick = async () => { const ids = [...selected]; await setStatus(ids, 'On sheet'); flashMsg(`Marked ${ids.length} orders "On sheet".`); };
+
+async function open() {
+  key = $('#key').value.trim() || key;
+  $('#gerr').hidden = true;
+  try { await Promise.all([ensureFonts(), setHeroImage(CFG.heroArt)]); await load(); sessionStorage.setItem('bottle_admin_key', key); $('#gate').hidden = true; $('#app').hidden = false; }
+  catch (e) { $('#gerr').textContent = e.message; $('#gerr').hidden = false; }
+}
+$('#go').onclick = open;
+$('#key').addEventListener('keydown', (e) => e.key === 'Enter' && open());
+if (!CFG.orderEndpoint || key) open();
