@@ -317,3 +317,11 @@ details.extras>summary h2::after{content:'＋';margin-left:auto;font-size:22px;c
 .uw-bottle img{display:block;width:130px;height:auto;margin-left:-20px}
 
 body:not(.reserve) #timingWrap,body.gift-mode #timingWrap{display:none}
+
+.cart .amt s{color:var(--mut);font-weight:500;font-size:13px;margin-right:4px}
+
+.flip.typing{text-align:left;min-width:0}.flip.typing::after{content:'';display:inline-block;width:2px;height:.95em;background:currentColor;margin-left:2px;vertical-align:-.1em;animation:blink 1s steps(1) infinite}@keyframes blink{50%{opacity:0}}
+.closing .introtag{font-size:clamp(15px,4.2vw,26px);white-space:nowrap}
+.closing .introtag #tagBefore{white-space:nowrap}
+.closing .introtag .flip{white-space:nowrap}
+.closing .introtag{white-space:normal;text-wrap:balance}

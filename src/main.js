@@ -210,7 +210,8 @@ function calc() {
   const freeShip = R.on && R.freeShipMin > 0 && n >= R.freeShipMin;
   const shipOwn = !freeShip && shipChoice() === 'ship' && nOwn > 0 ? live.shipPrice : 0, shipGift = freeShip ? 0 : nGift * live.shipPrice;
   const shipTotal = r2(shipOwn + shipGift);
-  return { unit, pct, code: !R.on && applied ? applied.code : '', unitDisc: uD, unitAfter: uA, n, nOwn, nGift, freeShip, bonus: R.on && R.bonusMin > 0 && n >= R.bonusMin, original: r2(unit * n), discount: r2(uD * n), after: r2(uA * n), shipOwn, shipGift, ship: shipTotal, total: r2(uA * n + shipTotal) };
+  const early = R.on && R.fullPrice > R.price ? r2(R.fullPrice - R.price) : 0, list = early ? R.fullPrice : unit;
+  return { unit, list, early, earlySave: r2(early * n), pct, code: !R.on && applied ? applied.code : '', unitDisc: uD, unitAfter: uA, n, nOwn, nGift, freeShip, bonus: R.on && R.bonusMin > 0 && n >= R.bonusMin, original: r2(unit * n), discount: r2(uD * n), after: r2(uA * n), shipOwn, shipGift, ship: shipTotal, total: r2(uA * n + shipTotal) };
 }
 function renderBill() {
   const p = calc();
@@ -227,7 +228,8 @@ function renderBill() {
   $('#statsBlock').classList.toggle('locked', rsvNow); $('#statsNote').hidden = !rsvNow;
   $('#addGift').textContent = rsvNow ? '🎁 Reserve a bottle for a friend' : '🎁 Gift a bottle to a friend';
   $('#bill').innerHTML =
-    `<div class="ln"><span>${p.n > 1 ? `${p.n} custom bottles × ${money(p.unit)}` : 'Custom bottle'}</span><span>${p.discount ? `<s>${money(p.original)}</s>` : money(p.original)}</span></div>` +
+    `<div class="ln"><span>${p.n > 1 ? `${p.n} custom bottles × ${money(p.list)}` : 'Custom bottle'}</span><span>${p.discount ? `<s>${money(p.original)}</s>` : money(r2(p.list * p.n))}</span></div>` +
+    (p.early ? `<div class="ln disc"><span>Early reserve price savings</span><span>−${money(p.earlySave)}</span></div>` : '') +
     (p.discount ? `<div class="ln disc"><span>Discount ${esc(p.code)} (${p.pct}% off${p.n > 1 ? ' each' : ''})</span><span>−${money(p.discount)}</span></div><div class="ln"><span>Price after discount</span><span>${money(p.after)}</span></div>` : '') +
     (p.nOwn > 0 ? `<div class="ln"><span>${p.freeShip ? 'Shipping (free with 2+ bottles)' : R.on ? 'Shipping (estimated)' : shipChoice() === 'ship' ? `Shipping (USPS)${p.nOwn > 1 ? ', your bottles together' : ''}` : 'Local pickup'}</span><span>${p.shipOwn ? money(p.shipOwn) : 'free'}</span></div>` : '') +
     (p.nGift && !p.freeShip ? `<div class="ln"><span>Gift shipping (${p.nGift} × ${money(live.shipPrice)}), sent straight to your friend${p.nGift > 1 ? 's' : ''}</span><span>${money(p.shipGift)}</span></div>` : '') +
@@ -257,10 +259,10 @@ ship.addEventListener('change', () => { renderBill(); renderEta(); });
 const cartMsg = (m, bad = true) => { const n = $('#cartMsg'); n.textContent = m; n.className = 'codemsg ' + (bad ? 'bad' : 'ok'); n.hidden = !m; clearTimeout(cartMsg.t); if (m) cartMsg.t = setTimeout(() => (n.hidden = true), 5000); };
 function loadDesign(d) { state = d; $('#name').value = state.name; statRows(); customStatRows(); raceRows(); pillRows(); badgeRows(); redraw(); }
 function renderCart() {
-  const p = calc(), amt = money(p.unitAfter), dot = (n) => `<span class="thumb">${esc((n || '?').trim().charAt(0).toUpperCase())}</span>`;
+  const p = calc(), amt = p.early ? `<s>${money(p.list)}</s> ${money(p.unitAfter)}` : money(p.unitAfter), dot = (n) => `<span class="thumb">${esc((n || '?').trim().charAt(0).toUpperCase())}</span>`;
   const rows = cart.bottles.map((b, i) => `<li>${dot(b.name)}<span class="nm"><b>${esc(b.name)}</b><small>Custom bottle · ${designCount(b.design)} stickers</small><span class="acts"><button type="button" data-edit="${i}">Edit</button><button type="button" data-rm="${i}">Remove</button></span></span><span class="amt">${amt}</span></li>`);
   if (state.name.trim()) rows.push(`<li class="cur">${dot(state.name)}<span class="nm"><b>${esc(state.name.trim())}</b><small>Custom bottle · ${count()} stickers · editing now</small></span><span class="amt">${amt}</span></li>`);
-  if (cart.gifts) rows.push(`<li><span class="thumb gift">🎁</span><span class="nm"><b>Gift bottle${cart.gifts > 1 ? 's' : ''}</b><small>${RES().on ? "You'll add your friends' details when stats are out" : 'your friend' + (cart.gifts > 1 ? 's design' : ' designs') + ' their own'}</small><span class="step"><button type="button" data-g="-1" aria-label="Fewer gifts">−</button><b>${cart.gifts}</b><button type="button" data-g="1" aria-label="More gifts">+</button></span></span><span class="amt">${money(r2(p.unitAfter * cart.gifts))}</span></li>`);
+  if (cart.gifts) rows.push(`<li><span class="thumb gift">🎁</span><span class="nm"><b>Gift bottle${cart.gifts > 1 ? 's' : ''}</b><small>${RES().on ? "You'll add your friends' details when stats are out" : 'your friend' + (cart.gifts > 1 ? 's design' : ' designs') + ' their own'}</small><span class="step"><button type="button" data-g="-1" aria-label="Fewer gifts">−</button><b>${cart.gifts}</b><button type="button" data-g="1" aria-label="More gifts">+</button></span></span><span class="amt">${p.early ? `<s>${money(r2(p.list * cart.gifts))}</s> ` : ''}${money(r2(p.unitAfter * cart.gifts))}</span></li>`);
   if (!rows.length) rows.push('<li class="empty"><span class="nm"><small>Your cart is empty. Type a name on your bottle above to add it, or gift a bottle to a friend.</small></span></li>');
   const nb = ownCount() + cart.gifts; $('#cartCount').textContent = nb ? `${nb} bottle${nb > 1 ? 's' : ''}` : '';
   $('#cartList').innerHTML = rows.join('');
@@ -613,6 +615,17 @@ async function loadLive() {
   if (T && T.words) {
     $('#tagBefore').textContent = T.before; $('#tagAfter').textContent = T.after;
     const f = $('#tagFlip'), words = T.words; let wi = 0; f.textContent = words[0]; $('#introTag').hidden = false;
-    if (words.length > 1 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => { f.classList.add('out'); setTimeout(() => { wi = (wi + 1) % words.length; f.textContent = words[wi]; f.classList.remove('out'); }, 260); }, 2200);
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (words.length > 1 && !still && (T.style || 'type') === 'type') {
+      // typewriter: type the word, hold, backspace it, next word
+      f.classList.add('typing');
+      const sizeIt = () => { f.style.minWidth = ''; let w = 0; words.forEach((x) => { f.textContent = x; w = Math.max(w, f.offsetWidth); }); f.style.minWidth = w + 'px'; f.textContent = words[0]; };
+      (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => { f.textContent = words[0]; let i = 0, n = words[0].length, dir = -1;
+        const tick = () => { const w = words[i]; f.textContent = w.slice(0, n);
+          if (dir === 1 && n === w.length) { dir = -1; return setTimeout(tick, 1700); }
+          if (dir === -1 && n === 0) { i = (i + 1) % words.length; dir = 1; return setTimeout(tick, 320); }
+          n += dir; setTimeout(tick, dir === 1 ? 95 : 55); };
+        setTimeout(tick, 1700); });
+    } else if (words.length > 1 && !still) setInterval(() => { f.classList.add('out'); setTimeout(() => { wi = (wi + 1) % words.length; f.textContent = words[wi]; f.classList.remove('out'); }, 260); }, 2200);
   }
 }
