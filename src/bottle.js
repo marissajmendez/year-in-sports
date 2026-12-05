@@ -142,5 +142,5 @@ export function createBottle(container, stickerCanvas) {
   }
   frame();
 
-  return { refresh() { tex.needsUpdate = true; }, resetYaw() { yaw = 0.3; vel = 0; idleAt = performance.now(); } };
+  return { yaw() { return yaw; }, refresh() { tex.needsUpdate = true; }, resetYaw() { yaw = 0.3; vel = 0; idleAt = performance.now(); } };
 }

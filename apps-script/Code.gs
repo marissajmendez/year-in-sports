@@ -17,7 +17,7 @@ var DEFAULTS = [
   ['PRICE', 100, 'Bottle + stickers, USD'],
   ['SHIPPING_COST', 10, 'USD when customer picks "ship"'],
   ['ORDERS_OPEN', 'TRUE', 'Set FALSE to pause new orders'],
-  ['CLOSED_MESSAGE', 'Orders are paused while I catch up. Check back soon!', 'Shown when paused'],
+  ['CLOSED_MESSAGE', 'Orders are paused for now. Check back soon!', 'Shown when paused'],
   ['MAX_OPEN_ORDERS', 0, 'Auto-pause when this many orders are not yet Shipped/Cancelled. 0 = no limit'],
   ['MAX_STICKERS', 14, 'Most stickers allowed on one bottle (including the name plate)'],
   ['RESERVE_MODE', 'FALSE', 'TRUE = pre-order: people reserve now (no payment) and you ask for payment later'],
@@ -179,7 +179,7 @@ function createOrder_(o) {
   if (nGift < 0 || nGift > MAX_CART) return { ok: false, error: 'That is too many gift bottles for one order.' };
   var nOwn = list.length;
   if (nOwn + nGift < 1) return { ok: false, error: 'Add at least one bottle to your order.' };
-  if (nOwn + nGift > MAX_CART) return { ok: false, error: 'Up to ' + MAX_CART + ' bottles per order, please. For more, email me.' };
+  if (nOwn + nGift > MAX_CART) return { ok: false, error: 'Up to ' + MAX_CART + ' bottles per order, please. For more, please send a separate order.' };
   var bottles = [];
   for (var i = 0; i < nOwn; i++) {
     var bn = clean_(list[i].bottleName, 28), dz = list[i].design || {};
@@ -196,10 +196,10 @@ function createOrder_(o) {
   }
   if (settings.maxOpenOrders > 0 && openOrderCount_() + nOwn + nGift > settings.maxOpenOrders) {
     var left = Math.max(0, settings.maxOpenOrders - openOrderCount_());
-    return { ok: false, error: left ? 'Only ' + left + ' spot' + (left === 1 ? '' : 's') + ' left right now. Please reduce your order.' : 'Orders are paused while I catch up.', closed: !left };
+    return { ok: false, error: left ? 'Only ' + left + ' spot' + (left === 1 ? '' : 's') + ' left right now. Please reduce your order.' : 'Orders are paused for now.', closed: !left };
   }
   var cache = CacheService.getScriptCache(), rk = 'rl_' + email, seen = Number(cache.get(rk) || 0);
-  if (seen >= 5) return { ok: false, error: 'Too many orders from this email in the last hour. Please email me instead.' };
+  if (seen >= 5) return { ok: false, error: 'Too many orders from this email in the last hour. Please try again in a little while.' };
   var codeRes = settings.reserve ? { ok: true, percent: 0 } : lookupCode_(o.code);
   if (!codeRes.ok) return codeRes;
   var p = priceOrder_(settings, codeRes, shippingId, nOwn, nGift);   // ← the ONLY prices that count; client numbers are ignored
@@ -247,13 +247,13 @@ function createOrder_(o) {
   try {
     if (settings.reserve) {
       MailApp.sendEmail(email, 'You\'re on the list — Your Year in Sports ' + cartId,
-        'Thanks, ' + name + '! Your spot is reserved. Nothing has been charged.\n\nWhen Strava\'s Year in Sport is out I\'ll email or text you a link so you can add your stats and pay. Your reserve price is $' + p.unit.toFixed(2) + ' per bottle' + (settings.reserveDeadline ? ' (early price until ' + settings.reserveDeadline + ')' : '') + '.\n\n' + priceLines +
+        'Thanks, ' + name + '! Your spot is reserved. Nothing has been charged.\n\nWhen Strava\'s Year in Sport is out, you will get an email or text with a link to add your stats and pay. Your reserve price is $' + p.unit.toFixed(2) + ' per bottle' + (settings.reserveDeadline ? ' (early price until ' + settings.reserveDeadline + ')' : '') + '.\n\n' + priceLines +
         '\n\nYOUR RESERVATION\n' + summary + (links.length ? '\n\nGIFT LINKS (send each to the person it is for — they pick their own stats; they never see prices)\n' + links.join('\n') : '') +
         '\n\nThis is a mockup-based design; your actual bottle will vary slightly.');
     } else {
       MailApp.sendEmail(email, 'Your Year in Sports order ' + cartId + ' — payment pending',
         'Thanks, ' + name + '! Your order is submitted but NOT paid yet.\n\nTo finish: send $' + p.total.toFixed(2) + ' via ' + payMethod +
-        ' and put ' + cartId + ' in the payment note. I start your order once payment arrives and will email you then.\n\n' + priceLines +
+        ' and put ' + cartId + ' in the payment note. Your order starts once payment arrives, and you will get an email then.\n\n' + priceLines +
         '\n\nYOUR ORDER\n' + summary + (links.length ? '\n\nGIFT LINKS (send each to the person it is for — they pick their own stats; they never see prices)\n' + links.join('\n') : '') +
         '\n\nThis is a mockup-based design; your actual bottle will vary slightly.');
     }
@@ -308,7 +308,7 @@ function redeemGift_(o) {
     giver = f.row[6]; giverEmail = f.row[7]; cartId = f.row[24]; orderId = f.row[0]; giftMsg = f.row[29];
   } finally { lock.releaseLock(); }
   var summary = describe_(design);
-  try { MailApp.sendEmail(email, 'Your Year in Sports bottle — design received', 'Thanks, ' + name + '! Your design is in and ' + firstName_(giver) + "'s gift is on its way to being made. I'll email you when it ships.\n\nYOUR DESIGN\n" + summary + '\n\nThis is a mockup-based design; your actual bottle will vary slightly.'); } catch (e) {}
+  try { MailApp.sendEmail(email, 'Your Year in Sports bottle — design received', 'Thanks, ' + name + '! Your design is in and ' + firstName_(giver) + "'s gift is on its way to being made. You will get an email when it ships.\n\nYOUR DESIGN\n" + summary + '\n\nThis is a mockup-based design; your actual bottle will vary slightly.'); } catch (e) {}
   try { MailApp.sendEmail(giverEmail, 'Your gift was set up — ' + orderId, name + ' just entered their stats for the bottle you gave them. Nothing more for you to do!'); } catch (e) {}
   try { MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'Gift designed — ' + orderId + ' (' + bottleName + ')', name + ' <' + email + '> designed the gift from ' + giver + ' (order ' + cartId + ').\n\n' + summary); } catch (e) {}
   return { ok: true, orderId: orderId, summary: summary };

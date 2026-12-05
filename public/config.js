@@ -10,7 +10,7 @@ window.BOTTLE_CONFIG = {
     { id: "ship",   label: "Ship to me (USPS)",         price: 10 }
   ],
   // RESERVE MODE (pre-order): people reserve now, pay later once Strava's Year in Sport is out. When the Sheet is connected these come from its Settings tab.
-  reserve: { on: true, price: 75, fullPrice: 100, deadline: "December 15", eta: "Dec 10", pricePoints: [], freeShipMin: 2, bonusMin: 0, bonusText: "" },
+  reserve: { on: true, price: 75, fullPrice: 100, deadline: "December 15", eta: "December 10", pricePoints: [], freeShipMin: 2, bonusMin: 0, bonusText: "" },
   maxStickers: 14,                          // fallback; includes the name plate
   // Demo mode only (no orderEndpoint): codes the preview accepts. Live codes come from the Sheet.
   demoCodes: { FRIENDS25: { percent: 25 } },
@@ -47,9 +47,9 @@ window.BOTTLE_CONFIG = {
   ],
   // ✏️ REVIEW — these are sensible starting points, not legal advice.
   policies: [
-    { title: "Cancellations", text: "Cancel any time before I start your bottle (usually within 48 hours of payment) for a full refund. Once production starts, I can't cancel because each bottle is personalized." },
-    { title: "Refunds", text: "Because every bottle is made to order with your own stats, I can't accept returns or refund for change of mind. If something is wrong with your order, see Replacements." },
-    { title: "Replacements", text: "If your bottle arrives damaged, or I made a mistake (misspelling I introduced, wrong sticker, misprint), email me a photo within 7 days and I'll remake or refund it. If a stat or spelling you entered was wrong, a remake is at cost." }
+    { title: "Cancellations", text: "Cancel any time before production starts (usually within 48 hours of payment) for a full refund. Once production starts, orders can't be canceled because each bottle is personalized." },
+    { title: "Refunds", text: "Because every bottle is made to order with your own stats, returns and refunds for change of mind aren't available. If something is wrong with your order, see Replacements." },
+    { title: "Replacements", text: "If your bottle arrives damaged, or there is a mistake on our end (a misspelling we introduced, wrong sticker, misprint), email a photo within 7 days for a remake or refund. If a stat or spelling you entered was wrong, a remake is at cost." }
   ],
   photos: [
     { src: "photos/bottle-1.jpg", alt: "Bottle with half-marathon race badges" },

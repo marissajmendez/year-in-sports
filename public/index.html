@@ -37,8 +37,7 @@
     </div>
     <div class="flat">
       <div class="flat-head"><b>Flat view</b><span>every sticker, laid out</span></div>
-      <div class="flat-scroll" id="flatScroll"><div class="flat-row" id="flatRow"><canvas id="flat"></canvas></div></div>
-      <p class="scrollhint">← drag sideways · the dashed line marks where it starts over →</p>
+      <div class="flat-scroll" id="flatScroll"><div class="flat-row" id="flatRow"><canvas id="flat"></canvas><i class="lens" id="lens1"></i><i class="lens" id="lens2"></i></div></div>
     </div>
     <p class="disclaimer">This is just a mockup — your actual bottle will vary slightly.</p>
   </section>
@@ -52,7 +51,7 @@
     </div>
 
     <details class="card extras" id="extras">
-      <summary><h2><i>2</i> Make it yours <small class="opt">optional</small></h2></summary>
+      <summary><h2><i>2</i> Make it yours <small class="opt">optional</small><small class="avail" id="availNote" hidden></small></h2></summary>
       <p class="sub">Tap to add. The numbers on the bottle are samples <button type="button" class="link" id="clearStats">clear samples</button></p>
       <div id="statsBlock">
       <div class="sub tight sec">Your stats</div>
@@ -115,7 +114,7 @@
       <div class="bill" id="bill"></div>
       <fieldset class="pp" id="ppWrap" hidden>
         <legend>What feels fair for this bottle?</legend>
-        <p class="sub tight">Reserving is free and the price isn't locked in. This just helps me plan. I'll confirm the final price before you pay.</p>
+        <p class="sub tight">Reserving is free and the price isn't locked in. This just helps plan batches. The final price is confirmed before you pay.</p>
         <div class="ppopts" id="ppOpts"></div>
       </fieldset>
 
@@ -130,7 +129,6 @@
       <label class="f" id="payWrap">How are you paying?
         <select id="payMethod"></select>
       </label>
-      <label class="f" id="timingWrap">When will you add your stats?<select id="statsTiming"><option value="">Not sure yet</option><option>As soon as they're out (~Dec 10)</option><option>After Dec 31, for my full year</option></select></label>
       <label class="f"><span class="lt">Anything else to add? <em>(optional)</em></span><textarea id="notes" rows="2" maxlength="500"></textarea></label>
       <input id="hp" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
 
@@ -138,10 +136,10 @@
         <summary>Cancellation, refund &amp; replacement policy</summary>
         <div id="policyBody"></div>
       </details>
-      <label class="agree"><input type="checkbox" id="agree"> <span>I've reviewed the policies. I understand my bottle is personalized and made to order.</span></label>
+      <label class="agree"><input type="checkbox" id="agree"> <span>Reviewed the policies. Understood: this bottle is personalized and made to order.</span></label>
 
       <p class="disclaimer inline">This is just a mockup — your actual bottle will vary slightly.</p>
-      <p class="steps-note" id="stepsNote">Placing the order <b>doesn't charge you</b>. You'll pay by Venmo next, and I start your bottle once payment arrives.</p>
+      <p class="steps-note" id="stepsNote">Placing the order <b>doesn't charge you</b>. You'll pay by Venmo next, and your bottle starts once payment arrives.</p>
       <button class="submit" id="submitBtn" type="submit">Place order</button>
       <p class="err" id="err" hidden></p>
     </div>
@@ -196,7 +194,7 @@
     <p class="sub" id="giftDoneText"></p>
     <pre id="giftSummary"></pre>
     <p class="sub">This is just a mockup — your actual bottle will vary slightly.</p>
-    <button class="ghost" id="giftDoneClose">Back to my bottle</button>
+    <button class="ghost" id="giftDoneClose">Back to the bottle</button>
   </div>
 </div>
 
@@ -205,16 +203,12 @@
     <div class="check">✓</div>
     <h2 id="doneTitle">Order submitted</h2>
     <p id="doneId" class="mono"></p>
-    <ol class="stepper" id="stepper">
-      <li class="s done-s"><b id="stepOneT">Order submitted</b><span id="stepOneS">Got it. Details are saved.</span></li>
-      <li class="s now"><b id="stepNowT">Payment pending</b><span id="stepPay"></span></li>
-      <li class="s" id="stepThree"><b id="stepNextT">Payment received</b><span id="stepNextS">I'll email you when it lands and start your bottle.</span></li>
-    </ol>
+    <ol class="tl" id="stepper"></ol>
     <div id="giftLinks"></div>
     <div id="payBox"></div>
     <details class="policy" open><summary>Your order summary</summary><pre id="summary"></pre></details>
     <p id="turn" class="sub"></p>
-    <button class="ghost" id="doneClose">Back to my bottle</button>
+    <button class="ghost" id="doneClose">Back to the bottle</button>
   </div>
 </div>
 <button type="button" class="cartbar" id="cartBar" hidden></button>

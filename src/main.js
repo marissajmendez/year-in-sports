@@ -59,44 +59,21 @@ const describeDesign = (d) => { const lay = layoutBottle(buildItems(d)); return 
 
 /* ---------- preview ---------- */
 const texCanvas = document.createElement('canvas');
-const flat = $('#flat'); const flatClones = [];
+const flat = $('#flat');
 let bottle, layout, queued = false;
 const count = () => (layout ? layout.placements.filter((p) => p.item.type !== 'dots').length + layout.overflow.filter((i) => i.type !== 'dots').length : 0);
 
 function drawFlat() {
-  renderBand(flat, layout, 110, { shift: seamShift(layout) });   // the dashed loop line lands in white space, not on a sticker
-  const row = $('#flatRow'), fs = $('#flatScroll');
-  const P = flat.getBoundingClientRect().width || flat.width * (flat.clientHeight / flat.height) || 1;
-  const need = 3 + Math.ceil((fs.clientWidth || 360) / P);               // enough copies that the loop never shows an edge
-  while (flatClones.length < need - 1) { const c = document.createElement('canvas'); c.setAttribute('aria-hidden', 'true'); row.appendChild(c); flatClones.push(c); }
-  flatClones.forEach((c, i) => { c.hidden = i >= need - 1; if (c.hidden) return; c.width = flat.width; c.height = flat.height; c.getContext('2d').drawImage(flat, 0, 0); });
-  flatLoop.P = P;
+  renderBand(flat, layout, 170, { shift: seamShift(layout) });   // the dashed line lands in white space, not on a sticker
 }
-const flatLoop = { P: 0, busy: false };
-function wrapFlat() {
-  const fs = $('#flatScroll'), P = flatLoop.P; if (!P) return;
-  let sl = fs.scrollLeft; if (sl < P) sl += P; else if (sl >= 2 * P) sl -= P; else return;
-  fs.scrollLeft = sl;
-}
-$('#flatScroll').addEventListener('scroll', wrapFlat, { passive: true });
-window.addEventListener('resize', () => { if (layout) { drawFlat(); } });
-
-// Flat view: grab-and-drag like the bottle, and a slow drift when idle (resumes 2.5s after you let go).
+// Flat view is static; a soft window drifts across it in step with the bottle's spin.
 (() => {
-  const fs = $('#flatScroll'); let drag = false, touching = false, lx = 0, vel = 0, idleAt = 0, vis = true, pos = 0;
-  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  fs.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') { touching = true; return; } drag = true; lx = e.clientX; vel = 0; fs.setPointerCapture(e.pointerId); fs.classList.add('grabbing'); });
-  fs.addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - lx; lx = e.clientX; fs.scrollLeft -= dx; vel = -dx; });
-  const end = () => { touching = false; if (!drag) { idleAt = performance.now(); return; } drag = false; idleAt = performance.now(); fs.classList.remove('grabbing'); };
-  ['pointerup', 'pointercancel'].forEach((t) => fs.addEventListener(t, end));
-  new IntersectionObserver(([en]) => { vis = en.isIntersecting; }, { threshold: 0 }).observe(fs);
+  const l1 = $('#lens1'), l2 = $('#lens2');
   (function tick() {
     requestAnimationFrame(tick);
-    if (!vis || drag || touching) { pos = fs.scrollLeft; return; }
-    const base = reduce ? 0 : (flatLoop.P || 1200) / 1800;           // about one lap per half minute, same pace as the bottle
-    if (performance.now() - idleAt > 2500) vel += (base - vel) * 0.03; else vel *= 0.95;
-    if (Math.abs(fs.scrollLeft - pos) > 2) pos = fs.scrollLeft;
-    pos += vel; fs.scrollLeft = pos;
+    if (typeof bottle === 'undefined' || !bottle || !bottle.yaw) return;
+    const f = (((bottle.yaw() / (2 * Math.PI)) % 1) + 1) % 1;
+    l1.style.left = (f * 100) + '%'; l2.style.left = ((f - 1) * 100) + '%';
   })();
 })();
 
@@ -247,6 +224,8 @@ function renderBill() {
   $('#orderTitle').textContent = rsvNow ? 'Reserve your bottle' : 'Your order';
   $('#extras').open = $('#extras').dataset.set ? $('#extras').open : (($('#extras').dataset.set = '1'), !rsvNow);
   $('#statsBlock').classList.toggle('locked', rsvNow); $('#statsNote').hidden = !rsvNow;
+  $('#addGift').style.display = cart.gifts > 0 ? 'none' : '';
+  $('#availNote').hidden = !(rsvNow && R.eta); $('#availNote').textContent = `Available ${R.eta || ''}`;
   $('#addGift').textContent = rsvNow ? '🎁 Reserve a bottle for a friend' : '🎁 Gift a bottle to a friend';
   $('#bill').innerHTML =
     `<div class="ln"><span>${p.n > 1 ? `${p.n} custom bottles × ${money(p.list)}` : 'Custom bottle'}</span><span>${p.discount ? `<s>${money(p.original)}</s>` : money(r2(p.list * p.n))}</span></div>` +
@@ -342,14 +321,14 @@ $('#code').addEventListener('input', () => { if (applied && $('#code').value.tri
 function addBusinessDays(d, n) { const x = new Date(d); while (n > 0) { x.setDate(x.getDate() + 1); if (x.getDay() % 6) n--; } return x; }
 function renderEta() {
   const R = RES(); $('#etaTop').hidden = !(R.on && !giftMode); $('#eta').hidden = !!R.on;
-  if (R.on) { $('#etaTop').innerHTML = `<b>Reserve now, no payment.</b> <span class="one">You'll get an email or text when Strava's Year in Sport is out${R.eta ? ` (expected ${esc(R.eta)})` : ''}.</span> Your bottle ships about 3 weeks after you pay.`; return; }
+  if (R.on) { $('#etaTop').innerHTML = `<b>Reserve now, no payment.</b> Strava's Year in Sport is expected ${R.eta ? esc(R.eta) : 'soon'}. You'll get an email or text then. Your bottle ships about 3 weeks after you pay.`; return; }
   const fmt = (d) => d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
   const ready = addBusinessDays(new Date(), CFG.productionBusinessDays || 10);
   const m = String(CFG.shippingDays || '').match(/(\d+)\D+(\d+)/), lo = m ? +m[1] : 3, hi = m ? +m[2] : 5;
   const a = addBusinessDays(ready, lo), b = addBusinessDays(ready, hi);
   const range = a.getMonth() === b.getMonth() ? `${fmt(a)}–${b.getDate()}` : `${fmt(a)} – ${fmt(b)}`;
   $('#eta').innerHTML = `<b>Made to order.</b> Your bottle will be ready to ship around <b>${fmt(ready)}</b>` +
-    (shipChoice() === 'ship' ? `, with an ETA of <b>${range}</b>.` : `, and I'll message you to arrange pickup.`) + ` <span class="sub">(if you pay today)</span>`;
+    (shipChoice() === 'ship' ? `, with an ETA of <b>${range}</b>.` : `, with pickup details sent by message.`) + ` <span class="sub">(if you pay today)</span>`;
 }
 
 /* ---------- order ---------- */
@@ -367,7 +346,7 @@ function updateSubmit() {
 let submitting = false;
 $('#ppOpts').innerHTML = (live.reserve.pricePoints || []).map((v, i) => `<label><input type="radio" name="pp" value="${v}"${i === (live.reserve.pricePoints.length > 1 ? 1 : 0) ? ' checked' : ''}>$${v}</label>`).join('');
 $('#ppWrap').hidden = !(live.reserve.on && (live.reserve.pricePoints || []).length);
-$('#stepsNote').classList.toggle('one', !!live.reserve.on); $('#stepsNote').innerHTML = live.reserve.on ? `You'll get an email or text when it's time to add your stats and pay.` : $('#stepsNote').innerHTML;
+$('#stepsNote').classList.toggle('one', !!live.reserve.on); $('#stepsNote').innerHTML = live.reserve.on ? `✉️ You'll get an email or text${live.reserve.eta ? ' on ' + esc(live.reserve.eta) : ''} to add your stats and pay.` : $('#stepsNote').innerHTML;
 
 const rand32 = () => [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, '0')).join('');
 const demoOrders = () => { try { return JSON.parse(localStorage.getItem('bottle_orders') || '[]'); } catch (e) { return []; } };
@@ -394,7 +373,7 @@ $('#orderForm').addEventListener('submit', async (e) => {
   const nOwn = ownCount(), nGift = cart.gifts;
   if (nOwn + nGift < 1) return fail('Name your bottle (step 1), or gift a bottle to a friend.');
   if (state.name.trim() && count() > live.maxStickers) return fail(`Too many stickers (max ${live.maxStickers}).`);
-  if (!v('#cName') || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('#cEmail'))) return fail('Add your name and a valid email so I can reach you.');
+  if (!v('#cName') || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('#cEmail'))) return fail('Add your name and valid email for order updates.');
   const sh = nOwn > 0 ? shipChoice() : 'pickup';
   if (sh !== 'pickup' && !live.reserve.on && (!v('#aStreet') || !v('#aCity') || v('#aState').length !== 2 || !v('#aZip'))) return fail('Add your full shipping address (2-letter state).');
   if (!live.reserve.on && !$('#agree').checked) return fail('Please tick the box to confirm you have reviewed the policies.');
@@ -408,7 +387,7 @@ $('#orderForm').addEventListener('submit', async (e) => {
   const payload = {
     bottles: list, gifts: nGift, giftMessage: nGift && !live.reserve.on ? v('#giftMessage') : '',  customerName: v('#cName'), email: v('#cEmail'), phone: v('#cPhone'),
     shippingId: sh, address: sh === 'pickup' || live.reserve.on ? '' : `${v('#aStreet')}, ${v('#aCity')}, ${v('#aState').toUpperCase()} ${v('#aZip')}`,
-    payMethod: $('#payMethod').value, code: !live.reserve.on && applied ? applied.code : '', reserve: !!live.reserve.on, pricePoint: live.reserve.on ? Number((document.querySelector('input[name=pp]:checked') || {}).value) || 0 : 0, notes: (live.reserve.on && $('#statsTiming').value ? `Stats timing: ${$('#statsTiming').value}. ` : '') + v('#notes'), policiesAccepted: true, hp: '',
+    payMethod: $('#payMethod').value, code: !live.reserve.on && applied ? applied.code : '', reserve: !!live.reserve.on, pricePoint: live.reserve.on ? Number((document.querySelector('input[name=pp]:checked') || {}).value) || 0 : 0, notes: v('#notes'), policiesAccepted: true, hp: '',
   };
   submitting = true; const btn = $('#submitBtn'); btn.disabled = true; btn.textContent = 'Sending…';
   let result;
@@ -441,7 +420,7 @@ $('#orderForm').addEventListener('submit', async (e) => {
 async function submitGift(fail, v) {
   if (!state.name.trim()) return fail('Add the name for your bottle (step 1).');
   if (count() > live.maxStickers) return fail(`Too many stickers (max ${live.maxStickers}).`);
-  if (!v('#cName') || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('#cEmail'))) return fail('Add your name and a valid email so I can reach you.');
+  if (!v('#cName') || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('#cEmail'))) return fail('Add your name and valid email for order updates.');
   if (!v('#aStreet') || !v('#aCity') || v('#aState').length !== 2 || !v('#aZip')) return fail('Add the address to send your bottle to (2-letter state).');
   const gift = { token: GIFT_TOKEN, bottleName: state.name.trim(), recipientName: v('#cName'), email: v('#cEmail'), phone: v('#cPhone'), notes: v('#notes'),
     address: `${v('#aStreet')}, ${v('#aCity')}, ${v('#aState').toUpperCase()} ${v('#aZip')}`, overflowCount: layout.overflow.length, design: JSON.parse(JSON.stringify(state)), hp: '' };
@@ -457,7 +436,7 @@ async function submitGift(fail, v) {
     }
   } catch (x) { submitting = false; updateSubmit(); return fail(x.server ? x.message : NOT_SENT); }
   submitting = false; updateSubmit();
-  $('#giftDoneText').textContent = `Thank you, ${gift.recipientName.split(' ')[0]}! ${giftGiver || 'Your friend'} will be so happy. Your bottle is now on its way to being made — I'll email you when it ships.`;
+  $('#giftDoneText').textContent = `Thank you, ${gift.recipientName.split(' ')[0]}! ${giftGiver || 'Your friend'} will be so happy. Your bottle is now on its way to being made. You'll get an email when it ships.`;
   $('#giftSummary').textContent = result.summary || '';
   $('#giftDone').hidden = false;
   try { localStorage.removeItem('bottle_state'); } catch (e) {}
@@ -531,20 +510,23 @@ function showDone(o) {
   const pay = CFG.pay || {}, rsv = !!o.reserve;
   const first = ($('#cName').value || '').trim().split(/\s+/)[0];
   $('#doneTitle').textContent = rsv ? (first ? `${first}, you're on the list!` : "You're on the list!") : 'Order submitted';
-  $('#stepThree').hidden = false;
+  const tl = (items) => items.map(([when, title, body, st]) => `<li class="${st || ''}"><i class="dot"></i><div><span class="when">${when}</span><b>${title}</b>${body ? `<p>${body}</p>` : ''}</div></li>`).join('');
+  const yr = new Date().getFullYear(), plus = (label, n) => { const d = new Date(`${label} ${yr}`); if (isNaN(d)) return ''; d.setDate(d.getDate() + n); return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' }); };
   if (rsv) {
-    const R = RES();
-    $('#stepOneT').textContent = 'Order reserved ✅';
-    $('#stepOneS').innerHTML = `Your spot is saved at ${money(p.unit)} a bottle.<br>Nothing has been charged.`;
-    const late = /after dec 31/i.test(($('#statsTiming') || {}).value || '');
-    $('#stepNowT').innerHTML = late ? `Share your stats and pay <span class="eta-g">· December 31</span>` : `Add your stats and pay${R.eta ? ` <span class="eta-g">· expected ${esc(R.eta)}</span>` : ''}`;
-    $('#stepPay').textContent = late ? "Your year wraps up December 31. Right after, you'll get an email or text to share your stats and pay." : "When Strava's Year in Sport is out, you'll get an email or text to add your stats and pay. Strava keeps updating through Dec 31, so you can also wait for your full year.";
-    $('#stepNextT').textContent = 'Your bottle goes into production'; $('#stepNextS').textContent = 'It ships within about 3 weeks of payment.';
+    const R = RES(), eta = R.eta || 'December 10', dl = niceDate(R.deadline), hasGift = (o.gifts || []).length > 0;
+    $('#stepper').innerHTML = tl([
+      ['Today', 'Order reserved ✅', `Your spot is saved at ${money(p.unit)} a bottle. Nothing has been charged.${o.demo ? '' : '<br>✉️ A copy of your reservation was emailed to you.'}`, 'done-s'],
+      [eta, 'Year in Sport is out', `✉️ Check your email or text. Add your stats${hasGift ? ", add your friends' details and choose delivery or shipping for each gift" : ''}, then pay. Prefer your full year? Wait for December 31 instead.${hasGift ? ' Each friend can pick their own timing.' : ''}`, 'now'],
+      ...(dl ? [[dl, 'Early reserve price ends', `Your ${money(p.unit)} price is already locked in.`]] : []),
+      ['December 31', 'Your year wraps up', 'Last call to share your full-year stats and pay.'],
+      ['About 3 weeks after you pay', 'Your bottle goes into production and ships', [plus(eta, 21) && `Pay ${eta}, ships around ${plus(eta, 21)}.`, plus('December 31', 21) && `Pay December 31, ships around ${plus('December 31', 21)}.`].filter(Boolean).join('<br>')],
+    ]);
   } else {
-    $('#stepOneT').textContent = 'Order submitted'; $('#stepOneS').textContent = 'Got it. Details are saved.';
-    $('#stepNowT').textContent = 'Payment pending'; $('#stepNextT').textContent = 'Payment received';
-    $('#stepNextS').textContent = "I'll email you when it lands and start your bottle.";
-    $('#stepPay').textContent = `Send ${money(p.total)} with “${note}” in the note. Nothing has been charged yet.`;
+    $('#stepper').innerHTML = tl([
+      ['Now', 'Order submitted', 'Details are saved.', 'done-s'],
+      ['Next', 'Payment pending', `Send ${money(p.total)} with “${note}” in the note. Nothing has been charged yet.`, 'now'],
+      ['Then', 'Payment received', "You'll get an email when it lands, and your bottle starts.", ''],
+    ]);
   }
   const base = location.origin === 'null' ? location.href.split(/[?#]/)[0] : location.origin + location.pathname;
   const gl = (o.gifts || []).map((g, i) => ({ n: i + 1, url: `${base}?gift=${g.token}` }));
@@ -553,8 +535,8 @@ function showDone(o) {
   if (o.demo && gl.length && !rsv) $('#giftLinks').insertAdjacentHTML('beforeend', gl.map((g, i) => `<div class="copyrow"><button type="button" data-preview="${esc(o.gifts[i].token)}">▶ Preview what friend ${g.n} sees</button></div>`).join(''));
   $('#giftLinks').querySelectorAll('[data-preview]').forEach((b) => (b.onclick = () => { location.hash = 'gift=' + b.dataset.preview; location.reload(); }));
   $('#giftLinks').querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => copy(b.dataset.c, b)));
-  $('#giftLinks').querySelectorAll('[data-share]').forEach((b) => (b.onclick = () => navigator.share({ title: 'A gift for you', text: 'I got you something — open it here:', url: b.dataset.share }).catch(() => {})));
-  let h = `<p style="margin:8px 0"><b>To finish:</b> pay <b>${money(p.total)}</b> and put <b>${esc(note)}</b> in the payment note so I can match it.</p>`;
+  $('#giftLinks').querySelectorAll('[data-share]').forEach((b) => (b.onclick = () => navigator.share({ title: 'A gift for you', text: 'A gift for you. Open it here:', url: b.dataset.share }).catch(() => {})));
+  let h = `<p style="margin:8px 0"><b>To finish:</b> pay <b>${money(p.total)}</b> and put <b>${esc(note)}</b> in the payment note so the payment can be matched.</p>`;
   if (pay.venmo) {
     h += `<a class="payb" target="_blank" rel="noopener" href="https://venmo.com/${encodeURIComponent(pay.venmo)}?txn=pay&amount=${p.total}&note=${encodeURIComponent(note)}">Pay ${money(p.total)} on Venmo</a>`;
     h += `<ol class="paylist"><li>Open Venmo → Pay → search <b>@${esc(pay.venmo)}</b></li><li>Amount: <b>${money(p.total)}</b></li><li>Note: <b>${esc(note)}</b></li></ol>`;
@@ -569,7 +551,7 @@ function showDone(o) {
   if (p.discount) lines.push(`Discount (${p.code}, ${p.percent}%): −${money(p.discount)}`);
   lines.push(`Shipping: ${p.shipping ? money(p.shipping) : 'free'}`, rsv ? `ESTIMATED TOTAL (nothing due yet): ${money(p.total)}` : `TOTAL DUE: ${money(p.total)}`);
   $('#summary').textContent = lines.join('\n');
-  $('#turn').textContent = (o.demo ? '' : 'A copy of this summary was emailed to you. ') + (rsv ? "You'll get an email or text when it's time to add your stats and pay." : 'Your order starts once payment arrives. This is just a mockup, so your actual bottle will vary slightly.');
+  $('#turn').textContent = (rsv ? '' : 'Your order starts once payment arrives. This is just a mockup, so your actual bottle will vary slightly.');
   $('#done').hidden = false;
 }
 $('#doneClose').onclick = () => ($('#done').hidden = true);
@@ -623,8 +605,7 @@ async function loadLive() {
   bottle = createBottle($('#stage'), texCanvas);
   $('#stage').addEventListener('pointerdown', () => $('#stage').classList.add('touched'));
   updateMeter(); renderBill();
-  const fs = $('#flatScroll'); fs.scrollLeft = flatLoop.P + (flatLoop.P - fs.clientWidth) / 2;
-  const sp = new URLSearchParams(location.search);
+    const sp = new URLSearchParams(location.search);
   const ref = sp.get('code') || sp.get('ref') || sp.get('discount') || store.get('ys_code');
   if (ref && !giftMode) applyCode(ref, { fromUrl: !!(sp.get('code') || sp.get('ref') || sp.get('discount')) });
   if (giftMode) await initGift();

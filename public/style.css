@@ -333,3 +333,23 @@ body:not(.reserve) #timingWrap,body.gift-mode #timingWrap{display:none}
 .flat-scroll.grabbing{cursor:grabbing}
 /* desktop: keep the email/text reassurance on one line */
 @media(min-width:900px){.steps-note.one,.etatop .one{white-space:nowrap}.steps-note.one{font-size:13px;letter-spacing:-.01em}}
+
+/* ===== flat view: one static, larger copy; a soft window drifts with the bottle ===== */
+.flat-scroll{overflow:hidden;cursor:default;user-select:auto;-webkit-user-select:auto}
+#flatRow{display:block;position:relative;width:100%;padding:0}
+#flatRow #flat{display:block;width:100%!important;height:auto!important;max-height:none!important;margin:0!important;border-left:2px dashed var(--accent);border-right:2px dashed var(--accent);border-radius:0}
+.lens{position:absolute;top:0;bottom:0;width:48%;pointer-events:none;background:rgba(158,42,84,.06);border-left:2px solid rgba(158,42,84,.28);border-right:2px solid rgba(158,42,84,.28)}
+/* stats section note */
+.extras summary h2{flex-wrap:wrap}
+.avail{flex-basis:100%;margin:2px 0 0 38px;font:600 13px Inter,sans-serif;color:var(--accent);text-transform:none;letter-spacing:0}
+/* order timeline */
+.tl{list-style:none;margin:16px 0 8px;padding:0}
+.tl li{position:relative;display:flex;gap:14px;padding:0 0 18px}
+.tl li::before{content:"";position:absolute;left:8px;top:20px;bottom:0;width:2px;background:var(--line)}
+.tl li:last-child{padding-bottom:0}.tl li:last-child::before{display:none}
+.tl .dot{flex:none;width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid #cfc8ba;margin-top:2px;position:relative;z-index:1}
+.tl .done-s .dot{background:#5aa84f;border-color:#5aa84f}
+.tl .now .dot{border-color:var(--terra);background:var(--terra-soft)}
+.tl .when{display:block;font:700 12px 'Space Mono',ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
+.tl b{display:block;font:700 18px 'Fraunces',Georgia,serif;text-transform:none;letter-spacing:0}
+.tl p{margin:3px 0 0;font-size:14px;line-height:1.45}
