@@ -81,6 +81,25 @@ function wrapFlat() {
 $('#flatScroll').addEventListener('scroll', wrapFlat, { passive: true });
 window.addEventListener('resize', () => { if (layout) { drawFlat(); } });
 
+// Flat view: grab-and-drag like the bottle, and a slow drift when idle (resumes 2.5s after you let go).
+(() => {
+  const fs = $('#flatScroll'); let drag = false, touching = false, lx = 0, vel = 0, idleAt = 0, vis = true, pos = 0;
+  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  fs.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') { touching = true; return; } drag = true; lx = e.clientX; vel = 0; fs.setPointerCapture(e.pointerId); fs.classList.add('grabbing'); });
+  fs.addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - lx; lx = e.clientX; fs.scrollLeft -= dx; vel = -dx; });
+  const end = () => { touching = false; if (!drag) { idleAt = performance.now(); return; } drag = false; idleAt = performance.now(); fs.classList.remove('grabbing'); };
+  ['pointerup', 'pointercancel'].forEach((t) => fs.addEventListener(t, end));
+  new IntersectionObserver(([en]) => { vis = en.isIntersecting; }, { threshold: 0 }).observe(fs);
+  (function tick() {
+    requestAnimationFrame(tick);
+    if (!vis || drag || touching) { pos = fs.scrollLeft; return; }
+    const base = reduce ? 0 : (flatLoop.P || 1200) / 1800;           // about one lap per half minute, same pace as the bottle
+    if (performance.now() - idleAt > 2500) vel += (base - vel) * 0.03; else vel *= 0.95;
+    if (Math.abs(fs.scrollLeft - pos) > 2) pos = fs.scrollLeft;
+    pos += vel; fs.scrollLeft = pos;
+  })();
+})();
+
 function redraw() {
   if (queued) return; queued = true;
   requestAnimationFrame(() => {
@@ -198,7 +217,8 @@ const addRow = (arr, item, build, sel) => { arr.push(item); build(); const last 
 $('#addStat').onclick = () => addRow(state.customStats, { label: '', value: '', unit: '' }, customStatRows, '#customStats');
 $('#addRace').onclick = () => addRow(state.races, { dist: '13.1', place: '' }, raceRows, '#raceRows');
 $('#clearStats').onclick = () => { if (!live.reserve.on) state.stats.forEach((s) => { s.value = ''; s.on = false; }); state.races = []; state.pills.forEach((p) => (p.on = false)); (state.activities || []).concat(state.milestones || []).forEach((p) => (p.on = false)); if (!live.reserve.on) state.customStats = []; state.customBadges = []; statRows(); customStatRows(); raceRows(); pillRows(); badgeRows(); redraw(); };
-$('#name').oninput = (e) => { state.name = e.target.value; redraw(); renderBill(); };
+let autoName = '';   // "Your name" follows the bottle name until it's edited (a gift bottle can have a different name)
+$('#name').oninput = (e) => { state.name = e.target.value; const c = $('#cName'); if (!c.value.trim() || c.value === autoName) { c.value = autoName = e.target.value; } redraw(); renderBill(); };
 
 /* ---------- pricing display (the server recomputes everything on submit) ---------- */
 const shipChoice = () => (live.reserve.on && !giftMode ? 'ship' : (document.querySelector('input[name=ship]:checked') || { value: 'pickup' }).value);
@@ -322,7 +342,7 @@ $('#code').addEventListener('input', () => { if (applied && $('#code').value.tri
 function addBusinessDays(d, n) { const x = new Date(d); while (n > 0) { x.setDate(x.getDate() + 1); if (x.getDay() % 6) n--; } return x; }
 function renderEta() {
   const R = RES(); $('#etaTop').hidden = !(R.on && !giftMode); $('#eta').hidden = !!R.on;
-  if (R.on) { $('#etaTop').innerHTML = `<b>Reserve now, no payment.</b> You'll get an email or text when Strava's Year in Sport is out${R.eta ? ` (expected ${esc(R.eta)})` : ''}. Your bottle ships about 3 weeks after you pay.`; return; }
+  if (R.on) { $('#etaTop').innerHTML = `<b>Reserve now, no payment.</b> <span class="one">You'll get an email or text when Strava's Year in Sport is out${R.eta ? ` (expected ${esc(R.eta)})` : ''}.</span> Your bottle ships about 3 weeks after you pay.`; return; }
   const fmt = (d) => d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
   const ready = addBusinessDays(new Date(), CFG.productionBusinessDays || 10);
   const m = String(CFG.shippingDays || '').match(/(\d+)\D+(\d+)/), lo = m ? +m[1] : 3, hi = m ? +m[2] : 5;
@@ -347,7 +367,7 @@ function updateSubmit() {
 let submitting = false;
 $('#ppOpts').innerHTML = (live.reserve.pricePoints || []).map((v, i) => `<label><input type="radio" name="pp" value="${v}"${i === (live.reserve.pricePoints.length > 1 ? 1 : 0) ? ' checked' : ''}>$${v}</label>`).join('');
 $('#ppWrap').hidden = !(live.reserve.on && (live.reserve.pricePoints || []).length);
-$('#stepsNote').innerHTML = live.reserve.on ? `You'll get an email or text when it's time to add your stats and pay.` : $('#stepsNote').innerHTML;
+$('#stepsNote').classList.toggle('one', !!live.reserve.on); $('#stepsNote').innerHTML = live.reserve.on ? `You'll get an email or text when it's time to add your stats and pay.` : $('#stepsNote').innerHTML;
 
 const rand32 = () => [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, '0')).join('');
 const demoOrders = () => { try { return JSON.parse(localStorage.getItem('bottle_orders') || '[]'); } catch (e) { return []; } };

@@ -325,3 +325,11 @@ body:not(.reserve) #timingWrap,body.gift-mode #timingWrap{display:none}
 .closing .introtag #tagBefore{white-space:nowrap}
 .closing .introtag .flip{white-space:nowrap}
 .closing .introtag{white-space:normal;text-wrap:balance}
+
+/* label text + (optional) note stay on one line */
+.f .lt{display:block}
+/* flat view: grab to scroll, like the bottle */
+.flat-scroll{cursor:grab;user-select:none;-webkit-user-select:none}
+.flat-scroll.grabbing{cursor:grabbing}
+/* desktop: keep the email/text reassurance on one line */
+@media(min-width:900px){.steps-note.one,.etatop .one{white-space:nowrap}}

@@ -46,7 +46,7 @@
   <form class="controls" id="orderForm" autocomplete="on" novalidate>
     <div class="card">
       <h2><i>1</i> Your bottle</h2>
-      <label class="f">Name on bottle <em>(first name shows on the sticker)</em><input id="name" maxlength="28" placeholder="Your Name"></label>
+      <label class="f"><span class="lt">Name on bottle <em>(first name shows on the sticker)</em></span><input id="name" maxlength="28" placeholder="Your Name"></label>
       <p class="namehint" id="nameHint" hidden>Add a name to save this bottle.</p>
       <div class="palrow"><span>Colors</span><div id="palRows" class="pals mini"></div></div>
     </div>
@@ -85,7 +85,7 @@
       <div class="row2"><label class="f grow">Your name *<input id="cName" name="name" autocomplete="name" required></label></div>
       <div class="row2">
         <label class="f grow">Email *<input id="cEmail" name="email" type="email" autocomplete="email" required></label>
-        <label class="f grow">Phone <em>(for order updates)</em><input id="cPhone" name="tel" type="tel" autocomplete="tel"></label>
+        <label class="f grow"><span class="lt">Phone <em>(for order updates)</em></span><input id="cPhone" name="tel" type="tel" autocomplete="tel"></label>
       </div>
 
       <div class="cart" id="cartBox">
@@ -97,13 +97,13 @@
         </div>
         <p class="codemsg" id="cartMsg" hidden></p>
         <p class="sub tight" id="giftHelp" hidden></p>
-        <label class="f" id="giftMsgWrap" hidden>Message for your friend <em>(optional, shown when they open the gift)</em><textarea id="giftMessage" rows="2" maxlength="240" placeholder="Happy Holidays! Can't wait to see this on your next long run."></textarea></label>
+        <label class="f" id="giftMsgWrap" hidden><span class="lt">Message for your friend <em>(optional, shown when they open the gift)</em></span><textarea id="giftMessage" rows="2" maxlength="240" placeholder="Happy Holidays! Can't wait to see this on your next long run."></textarea></label>
       </div>
 
       <div class="eta" id="eta" hidden></div>
 
       <div class="codebox" id="codeBox">
-        <label class="f grow" style="margin:0">Discount code <em>(optional)</em>
+        <label class="f grow" style="margin:0"><span class="lt">Discount code <em>(optional)</em></span>
           <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. FRIENDS25"></label>
         <button type="button" class="apply" id="applyCode">Apply</button>
       </div>
@@ -130,8 +130,8 @@
       <label class="f" id="payWrap">How are you paying?
         <select id="payMethod"></select>
       </label>
-      <label class="f" id="timingWrap">When will you add your stats? <em>(helps plan batches)</em><select id="statsTiming"><option value="">Not sure yet</option><option>As soon as they're out (~Dec 10)</option><option>After Dec 31, for my full year</option></select></label>
-      <label class="f">Anything else to add? <em>(optional)</em><textarea id="notes" rows="2" maxlength="500"></textarea></label>
+      <label class="f" id="timingWrap">When will you add your stats?<select id="statsTiming"><option value="">Not sure yet</option><option>As soon as they're out (~Dec 10)</option><option>After Dec 31, for my full year</option></select></label>
+      <label class="f"><span class="lt">Anything else to add? <em>(optional)</em></span><textarea id="notes" rows="2" maxlength="500"></textarea></label>
       <input id="hp" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
 
       <details class="policy">
