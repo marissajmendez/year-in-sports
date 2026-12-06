@@ -143,5 +143,5 @@ export function createBottle(container, stickerCanvas) {
   }
   frame();
 
-  return { card(y, tilt = 0.08) { frozen = true; yaw = y; vel = 0; hover.position.y = 0; hover.rotation.x = tilt; hover.rotation.z = 0; glass.material.opacity = 0.2; water.material.opacity = 0.16; shadow.material.opacity = 0.9; shadow.scale.set(1, 1, 1); }, yaw() { return yaw; }, refresh() { tex.needsUpdate = true; }, resetYaw() { yaw = 0.3; vel = 0; idleAt = performance.now(); } };
+  return { card(y, tilt = 0.08, roll = 0, floor = 0.9, dist = 19) { frozen = true; camera.position.set(0, 2.4, dist); camera.lookAt(0, 0.2, 0); yaw = y; vel = 0; hover.position.y = 0; hover.rotation.x = tilt; hover.rotation.z = roll; glass.material.opacity = 0.2; water.material.opacity = 0.16; shadow.material.opacity = floor; shadow.scale.set(1, 1, 1); }, yaw() { return yaw; }, refresh() { tex.needsUpdate = true; }, resetYaw() { yaw = 0.3; vel = 0; idleAt = performance.now(); } };
 }
