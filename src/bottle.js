@@ -116,6 +116,7 @@ export function createBottle(container, stickerCanvas) {
   new ResizeObserver(resize).observe(container);
   resize();
 
+  let frozen = false;   // still-image mode (used for share cards): fixed angle, no bob, slightly more visible glass
   let visible = true;
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; }, { threshold: 0 }).observe(container);
 
@@ -125,12 +126,12 @@ export function createBottle(container, stickerCanvas) {
     requestAnimationFrame(frame);
     if (!visible) return;
     const t = clock.getElapsedTime();
-    if (!dragging) {
+    if (!dragging && !frozen) {
       if (performance.now() - idleAt > 2500) vel += (0.0035 - vel) * 0.03; else vel *= 0.95;
       yaw += vel;
     }
     spin.rotation.y = yaw;
-    if (!reduce) {
+    if (!reduce && !frozen) {
       hover.position.y = Math.sin(t * 1.1) * 0.14;
       hover.rotation.x = 0.17 + Math.sin(t * 0.8) * 0.02;
       hover.rotation.z = -0.13 + Math.sin(t * 0.6) * 0.02;
@@ -142,5 +143,5 @@ export function createBottle(container, stickerCanvas) {
   }
   frame();
 
-  return { yaw() { return yaw; }, refresh() { tex.needsUpdate = true; }, resetYaw() { yaw = 0.3; vel = 0; idleAt = performance.now(); } };
+  return { card(y, tilt = 0.08) { frozen = true; yaw = y; vel = 0; hover.position.y = 0; hover.rotation.x = tilt; hover.rotation.z = 0; glass.material.opacity = 0.2; water.material.opacity = 0.16; shadow.material.opacity = 0.9; shadow.scale.set(1, 1, 1); }, yaw() { return yaw; }, refresh() { tex.needsUpdate = true; }, resetYaw() { yaw = 0.3; vel = 0; idleAt = performance.now(); } };
 }
