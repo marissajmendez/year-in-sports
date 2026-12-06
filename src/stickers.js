@@ -124,8 +124,9 @@ export function buildItems(state) {
   });
   // activities + milestones: emoji-only circles, three to a row; they fill the gaps and don't count toward the sticker limit
   const dots = [...(state.activities || []), ...(state.milestones || [])].filter((p) => p.on && p.icon);
+  const sk = state.skin || '';
   for (let i = 0; i < dots.length; i += 3) {
-    const row = dots.slice(i, i + 3).map((d) => ({ icon: d.icon, color: CYCLE[(ci++) % 3] }));
+    const row = dots.slice(i, i + 3).map((d) => ({ icon: tone(d.icon, sk), color: CYCLE[(ci++) % 3] }));
     items.push({ id: 'dots-' + i, type: 'dots', w: row.length * 0.62 + (row.length - 1) * 0.12 + 0.1, h: 0.72, dots: row });
   }
   const pal = PALETTES[state.palette] ? state.palette : DEFAULT_PALETTE;
@@ -322,6 +323,13 @@ export function seamShift(layout) {
 }
 
 /** Shift that puts the left edge of the name plate at the left edge of the picture, so the loop breaks after the last full sticker. */
+// Person emojis (runner, cyclist, ...) can take a skin tone: the modifier goes right after the base character.
+const PEOPLE = new Set(['\u{1F3C3}', '\u{1F6B4}', '\u{1F9D8}', '\u{1F938}', '\u{1F3CB}', '\u{1F3CA}', '\u{1F6B6}', '\u{1F476}']);
+export function tone(icon, skin) {
+  if (!skin || !icon) return icon;
+  const cp = [...icon]; return PEOPLE.has(cp[0]) ? cp[0] + skin + cp.slice(1).filter((c) => c !== '\uFE0F').join('') : icon;
+}
+export const SKINS = [['', 'Default'], ['\u{1F3FB}', 'Light'], ['\u{1F3FC}', 'Medium-light'], ['\u{1F3FD}', 'Medium'], ['\u{1F3FE}', 'Medium-dark'], ['\u{1F3FF}', 'Dark']];
 export function heroShift(layout, margin = 0.12) {
   const h = layout.placements.find((p) => p.item.type === 'hero');
   if (!h) return seamShift(layout);

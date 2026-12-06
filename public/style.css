@@ -353,3 +353,8 @@ body:not(.reserve) #timingWrap,body.gift-mode #timingWrap{display:none}
 .tl .when{display:block;font:700 12px 'Space Mono',ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
 .tl b{display:block;font:700 18px 'Fraunces',Georgia,serif;text-transform:none;letter-spacing:0}
 .tl p{margin:3px 0 0;font-size:14px;line-height:1.45}
+
+.skinline{display:flex;align-items:center;gap:12px;margin:2px 0 10px;font-size:13px;color:var(--mut)}
+#skinRows{display:flex;gap:8px}
+.skin{width:26px;height:26px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1.5px var(--line);cursor:pointer;padding:0}
+.skin.on{box-shadow:0 0 0 2.5px var(--ink)}

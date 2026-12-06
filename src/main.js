@@ -1,4 +1,4 @@
-import { buildItems, stickerCount, layoutBottle, renderBand, ensureFonts, setHeroImage, seamShift, heroShift, PALETTES, DEFAULT_PALETTE } from './stickers.js';
+import { buildItems, stickerCount, layoutBottle, renderBand, ensureFonts, setHeroImage, seamShift, heroShift, tone, SKINS, PALETTES, DEFAULT_PALETTE } from './stickers.js';
 import { createBottle } from './bottle.js';
 
 const CFG = Object.assign({ price: 100, shipping: [], pay: {}, orderEndpoint: '', maxStickers: 14, demoCodes: {}, productionBusinessDays: 10, shippingDays: '', reserve: { on: false } }, window.BOTTLE_CONFIG || {});
@@ -163,7 +163,16 @@ function palRows() {
     wrap.appendChild(b);
   });
 }
-const pillRows = () => { palRows(); chipRows('#pillRows', state.pills, (p) => p.text); chipRows('#actRows', state.activities, (p) => `${p.icon} ${p.text}`); chipRows('#mileRows', state.milestones, (p) => p.icon, true); clubRows(); };
+const SKIN_COL = ['#f5c542', '#f7d7b5', '#e8b98a', '#c68d5e', '#8d5a3b', '#5a3a28'];
+function skinRows() {
+  const wrap = $('#skinRows'); if (!wrap) return; wrap.innerHTML = '';
+  SKINS.forEach(([mod, label], i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'skin' + ((state.skin || '') === mod ? ' on' : ''); b.setAttribute('aria-label', label + ' skin tone'); b.title = label; b.style.background = SKIN_COL[i];
+    b.onclick = () => { state.skin = mod; pillRows(); redraw(); };
+    wrap.appendChild(b);
+  });
+}
+const pillRows = () => { palRows(); chipRows('#pillRows', state.pills, (p) => p.text); skinRows(); chipRows('#actRows', state.activities, (p) => `${tone(p.icon, state.skin)} ${p.text}`); chipRows('#mileRows', state.milestones, (p) => tone(p.icon, state.skin), true); clubRows(); };
 const SAYINGS = ['Gilbert\'s Gazelles', 'Run with Joy'];
 const hasBadge = (name) => state.customBadges.some((t) => String(t).trim().toLowerCase() === name.toLowerCase());
 const addBadgeText = (t) => { t = t.trim(); if (!t || hasBadge(t)) return true; state.customBadges.push(t); if (itemCount() > live.maxStickers) { state.customBadges.pop(); flash(`The most that fit is ${live.maxStickers} stickers. Turn something else off first.`); return false; } return true; };
