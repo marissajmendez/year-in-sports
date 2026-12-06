@@ -614,7 +614,7 @@ async function loadLive() {
   renderBand(texCanvas, layout, 220);
   drawFlat();
   bottle = createBottle($('#stage'), texCanvas);
-  if (/[?&]card\b/.test(location.search)) window.__bottle = bottle;
+  if (/[?&]card\b/.test(location.search)) { window.__bottle = bottle; window.__lab = { buildItems, layoutBottle, renderBand, state, texCanvas }; }
   $('#stage').addEventListener('pointerdown', () => $('#stage').classList.add('touched'));
   updateMeter(); renderBill();
     const sp = new URLSearchParams(location.search);
