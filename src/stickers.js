@@ -59,6 +59,33 @@ function rr(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 // die-cut look: white halo, black outline, fill
+
+/* ---------- one-colour line icons (24 x 24 grid) for the activity / milestone circles ---------- */
+const cc = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
+const LINE_ICONS = {
+  '🏃': cc(16, 4, 1.8) + 'M13.5 8.5 10 12.5l3.5 3L12 21M10 12.5 6 14M13.5 8.5l3 3.5h3M13.5 15.5l4 1.5 1 3.5',
+  '🚴': cc(6, 17, 3.6) + cc(18, 17, 3.6) + 'M6 17l4-7h6l2 7M10 10 8.5 7h-2M16 10l-1.2-3H17.5',
+  '🧘': cc(12, 5, 2) + 'M12 8v5M5.5 11.5 12 13.5l6.5-2M4.5 18.5c3-4.5 12-4.5 15 0M4.5 18.5h15',
+  '🤸': cc(12, 4, 1.8) + 'M12 7v6.5M4.5 8.5 12 8l7.5.5M12 13.5 7 21M12 13.5 17 21',
+  '🏋': 'M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11',
+  '🏊': cc(16.5, 6, 1.8) + 'M5.5 12.5 11 9l4.5 2.5M3 17q2.2-2.2 4.5 0t4.5 0 4.5 0 4.5 0M3 21q2.2-2.2 4.5 0t4.5 0 4.5 0 4.5 0',
+  '🥾': 'M2.5 20 9 8.5l4 6.5 2.5-3.5L21.5 20ZM9 8.5l1.8 2.8L12 10',
+  '🚶': cc(13, 4, 1.8) + 'M13 8l-1 6 3 3.5V21M12 14l-3 3-1 4M13 9l-4 2.5M13 9l3 3.5',
+  '💎': 'M6 4h12l3.5 5L12 20.5 2.5 9ZM2.5 9h19M9 4 7.5 9 12 20.5 16.5 9 15 4',
+  '💍': cc(12, 15, 5.5) + 'M8.8 5.5 12 2.5l3.2 3L12 9Z',
+  '📦': 'M3 7.5 12 3l9 4.5v9L12 21l-9-4.5ZM3 7.5l9 4.5 9-4.5M12 12v9',
+  '💼': 'M3 8h18v12H3ZM9 8V5h6v3M3 13.5h18',
+  '🐶': cc(6.5, 9, 1.7) + cc(10.5, 5.5, 1.7) + cc(15.5, 5.5, 1.7) + cc(19, 9, 1.7) + 'M7.5 17.5c0-3 2.2-5.5 4.5-5.5s4.5 2.5 4.5 5.5c0 2.5-2.2 2.5-4.5 1.3-2.3 1.2-4.5 1.2-4.5-1.3Z',
+  '👶': cc(12, 12.5, 8) + 'M9.2 11.5v.2M14.8 11.5v.2M9 15.2q3 2.4 6 0M12 4.5q2.2-2.3 3.5.2',
+  '🎓': 'M2 9.5 12 4.5l10 5-10 5ZM6 12v4.5c0 2.2 12 2.2 12 0V12M22 9.5v5.5',
+  '🔑': cc(7.5, 15.5, 4) + 'M10.5 12.5 20 3M16 7l3 3M13.5 9.5l2 2',
+};
+function lineIcon(ctx, icon, cx, cy, size, color) {
+  const key = icon && LINE_ICONS[[...icon][0]] ? [...icon][0] : null; if (!key) return;
+  const k = size / 24; ctx.save(); ctx.translate(cx - 12 * k, cy - 12 * k); ctx.scale(k, k);
+  ctx.strokeStyle = color; ctx.lineWidth = 1.9; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke(new Path2D(LINE_ICONS[key])); ctx.restore();
+}
+
 function plate(ctx, fill, strokeW = 7) {
   ctx.lineJoin = 'round';
   ctx.strokeStyle = '#fff'; ctx.lineWidth = strokeW + 7; ctx.stroke();
@@ -230,8 +257,8 @@ export function drawSticker(ctx, it) {
     const R = 31, step = 74, x0 = -((it.dots.length - 1) * step) / 2;
     it.dots.forEach((d, i) => {
       const cx = x0 + i * step;
-      ctx.beginPath(); ctx.arc(cx, 0, R, 0, Math.PI * 2); plate(ctx, P[d.color] || P.yellow, 6);
-      ctx.save(); ctx.font = '34px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(d.icon, cx, 3); ctx.restore();
+      ctx.beginPath(); ctx.arc(cx, 0, R, 0, Math.PI * 2); plate(ctx, '#ffffff', 6);
+      lineIcon(ctx, d.icon, cx, 0, 38, P.black);
     });
   } else if (it.type === 'pill') {
     const x = -W / 2 + 6, y = -H / 2 + 6, w = W - 12, h = H - 12, ic = it.icon ? 17 : 0;

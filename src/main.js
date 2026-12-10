@@ -176,7 +176,7 @@ function skinRows() {
     wrap.appendChild(b);
   });
 }
-const pillRows = () => { palRows(); chipRows('#pillRows', state.pills, (p) => p.text); skinRows(); chipRows('#actRows', state.activities, (p) => `${tone(p.icon, state.skin)} ${p.text}`); chipRows('#mileRows', state.milestones, (p) => tone(p.icon, state.skin), true); clubRows(); };
+const pillRows = () => { palRows(); chipRows('#pillRows', state.pills, (p) => p.text); skinRows(); chipRows('#actRows', state.activities, (p) => p.text); chipRows('#mileRows', state.milestones, (p) => p.text); clubRows(); };
 const SAYINGS = ['Gilbert\'s Gazelles', 'Run with Joy'];
 const hasBadge = (name) => state.customBadges.some((t) => String(t).trim().toLowerCase() === name.toLowerCase());
 const addBadgeText = (t) => { t = t.trim(); if (!t || hasBadge(t)) return true; state.customBadges.push(t); if (itemCount() > live.maxStickers) { state.customBadges.pop(); flash(`The most that fit is ${live.maxStickers} stickers. Turn something else off first.`); return false; } return true; };
