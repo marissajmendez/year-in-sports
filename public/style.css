@@ -360,3 +360,10 @@ body:not(.reserve) #timingWrap,body.gift-mode #timingWrap{display:none}
 .skin.on{box-shadow:0 0 0 2.5px var(--ink)}
 
 body.gift-mode.hand #addrWrap{display:none!important}
+
+.giftpromo{display:none}
+body.gift-mode .giftpromo{display:block;margin:0 0 14px;padding:14px 16px;border-radius:14px;background:#f3e3e8;color:#2a1a20;font-size:.95rem;line-height:1.4}
+body.gift-mode .giftpromo b{display:block;margin-bottom:2px;color:#9e2a54}
+body.gift-mode .giftpromo a{display:inline-block;margin-top:8px;font-weight:700;color:#9e2a54}
+body.gift-mode #perk{display:none!important}
+.skinline{display:none!important}

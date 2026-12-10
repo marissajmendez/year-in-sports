@@ -45,6 +45,7 @@ const GIFT_TOKEN = (new URLSearchParams(location.search).get('gift') || new URLS
 const giftMode = !!GIFT_TOKEN;
 const QP = new URLSearchParams(location.search), QH = new URLSearchParams(location.hash.slice(1));
 const GIFT_FOR = String(QP.get('for') || QH.get('for') || '').replace(/[^\p{L}\p{M}' .-]/gu, '').trim().slice(0, 28);   // optional: the recipient's name, for "Jon's Year in Sports"
+const GIFT_FULL = String(QP.get('full') || QH.get('full') || '').replace(/[^\p{L}\p{M}' .-]/gu, '').trim().slice(0, 60);   // optional: recipient's full name for the details form
 const GIFT_HAND = (QP.get('hand') || QH.get('hand') || '') === '1';                                                            // optional: hand-delivered, so no address needed
 const blank = () => { const f = fresh(); f.stats.forEach((x) => { x.value = ''; x.on = false; }); f.races = []; f.customBadges = []; f.pills.forEach((x) => (x.on = false)); return f; };
 let state = fresh();   // gift recipients start from the same sample bottle as the main page
@@ -350,7 +351,7 @@ $('#payMethod').innerHTML = (payKeys.length ? payKeys : ['venmo']).map((k) => `<
 
 function updateSubmit() {
   const b = $('#submitBtn');
-  const label = giftMode ? 'Send my design' : RES().on ? 'Reserve my bottle' : 'Place order';
+  const label = giftMode ? 'Save my stats' : RES().on ? 'Reserve my bottle' : 'Place order';
   if (!live.open && !giftMode) { b.disabled = true; b.textContent = 'Orders paused'; return; }
   if (state.name.trim() && count() > live.maxStickers) { b.disabled = true; b.textContent = `Remove ${count() - live.maxStickers} sticker${count() - live.maxStickers === 1 ? '' : 's'} to order`; return; }
   if (!submitting) { b.disabled = false; b.textContent = label; }
@@ -403,7 +404,7 @@ $('#orderForm').addEventListener('submit', async (e) => {
     shippingId: sh, address: sh === 'pickup' || live.reserve.on ? '' : `${v('#aStreet')}, ${v('#aCity')}, ${v('#aState').toUpperCase()} ${v('#aZip')}`,
     payMethod: $('#payMethod').value, code: !live.reserve.on && applied ? applied.code : '', reserve: !!live.reserve.on, pricePoint: live.reserve.on ? Number((document.querySelector('input[name=pp]:checked') || {}).value) || 0 : 0, notes: v('#notes'), policiesAccepted: true, hp: '',
   };
-  submitting = true; const btn = $('#submitBtn'); btn.disabled = true; btn.textContent = 'Sending…';
+  submitting = true; const btn = $('#submitBtn'); btn.disabled = true; btn.textContent = giftMode ? 'Saving…' : 'Sending…';
   let result;
   try {
     if (CFG.orderEndpoint) {
@@ -450,7 +451,7 @@ async function submitGift(fail, v) {
     }
   } catch (x) { submitting = false; updateSubmit(); return fail(x.server ? x.message : NOT_SENT); }
   submitting = false; updateSubmit();
-  $('#giftDoneText').textContent = `Thank you, ${gift.recipientName.split(' ')[0]}! ${giftGiver || 'Your friend'} will be so happy. Your bottle is now on its way to being made. You'll get an email when it ships.`;
+  $('#giftDoneText').textContent = GIFT_HAND ? `Thank you, ${gift.recipientName.split(' ')[0]}! ${giftGiver || 'Your friend'} will hand-deliver your bottle once it's made.` : `Thank you, ${gift.recipientName.split(' ')[0]}! ${giftGiver || 'Your friend'} will be so happy. Your bottle is now on its way to being made. You'll get an email when it ships.`;
   $('#giftSummary').textContent = result.summary || '';
   $('#giftDone').hidden = false;
   try { localStorage.removeItem('bottle_state'); } catch (e) {}
@@ -475,7 +476,7 @@ async function initGift() {
   document.title = 'A gift for you · ' + (CFG.shopName || 'Your Year in Sports');
   if (GIFT_FOR) {
     const t = `${poss} Year in Sports`; $('#shopName').textContent = t; document.title = t;
-    const first = GIFT_FOR.split(/\s+/)[0]; state.name = first; $('#name').value = first; autoName = first; if ($('#cName')) $('#cName').value = GIFT_FOR;
+    state.name = GIFT_FOR; $('#name').value = GIFT_FOR; autoName = GIFT_FULL || GIFT_FOR; if ($('#cName')) $('#cName').value = GIFT_FULL || GIFT_FOR;
     redraw(); renderBill();
   }
   if (GIFT_HAND) { document.body.classList.add('hand'); }
