@@ -358,3 +358,5 @@ body:not(.reserve) #timingWrap,body.gift-mode #timingWrap{display:none}
 #skinRows{display:flex;gap:8px}
 .skin{width:26px;height:26px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1.5px var(--line);cursor:pointer;padding:0}
 .skin.on{box-shadow:0 0 0 2.5px var(--ink)}
+
+body.gift-mode.hand #addrWrap{display:none!important}

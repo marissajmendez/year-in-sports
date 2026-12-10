@@ -43,11 +43,14 @@ const upgrade = (d) => {
 };
 const GIFT_TOKEN = (new URLSearchParams(location.search).get('gift') || new URLSearchParams(location.hash.slice(1)).get('gift') || '').replace(/[^a-f0-9]/gi, '');
 const giftMode = !!GIFT_TOKEN;
+const QP = new URLSearchParams(location.search), QH = new URLSearchParams(location.hash.slice(1));
+const GIFT_FOR = String(QP.get('for') || QH.get('for') || '').replace(/[^\p{L}\p{M}' .-]/gu, '').trim().slice(0, 28);   // optional: the recipient's name, for "Jon's Year in Sports"
+const GIFT_HAND = (QP.get('hand') || QH.get('hand') || '') === '1';                                                            // optional: hand-delivered, so no address needed
 const blank = () => { const f = fresh(); f.stats.forEach((x) => { x.value = ''; x.on = false; }); f.races = []; f.customBadges = []; f.pills.forEach((x) => (x.on = false)); return f; };
-let state = giftMode ? blank() : fresh();
+let state = fresh();   // gift recipients start from the same sample bottle as the main page
 if (!giftMode) { try { const s = JSON.parse(localStorage.getItem('bottle_state') || 'null'); if (s && s.stats && s.v === 2) state = upgrade(s); } catch (e) {} }
 // reserve mode: the preview always shows last year's sample stats (they're replaced with the real ones once Strava's Year in Sport is out)
-if (!giftMode && live.reserve.on) { state.stats = STAT_DEFS.map((x) => ({ ...x })); state.customStats = []; }
+if (giftMode || live.reserve.on) { state.stats = STAT_DEFS.map((x) => ({ ...x })); state.customStats = []; }
 const MAX_CART = 10;
 const GIFT_DEFAULT = "Happy Holidays! Can't wait to see this on your next long run.";
 let cart = { bottles: [], gifts: 0, giftInfo: [] };
@@ -432,9 +435,9 @@ async function submitGift(fail, v) {
   if (!state.name.trim()) return fail('Add the name for your bottle (step 1).');
   if (count() > live.maxStickers) return fail(`Too many stickers (max ${live.maxStickers}).`);
   if (!v('#cName') || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('#cEmail'))) return fail('Add your name and valid email for order updates.');
-  if (!v('#aStreet') || !v('#aCity') || v('#aState').length !== 2 || !v('#aZip')) return fail('Add the address to send your bottle to (2-letter state).');
+  if (!GIFT_HAND && (!v('#aStreet') || !v('#aCity') || v('#aState').length !== 2 || !v('#aZip'))) return fail('Add the address to send your bottle to (2-letter state).');
   const gift = { token: GIFT_TOKEN, bottleName: state.name.trim(), recipientName: v('#cName'), email: v('#cEmail'), phone: v('#cPhone'), notes: v('#notes'),
-    address: `${v('#aStreet')}, ${v('#aCity')}, ${v('#aState').toUpperCase()} ${v('#aZip')}`, overflowCount: layout.overflow.length, design: JSON.parse(JSON.stringify(state)), hp: '' };
+    address: GIFT_HAND ? 'Hand-delivered by Marissa' : `${v('#aStreet')}, ${v('#aCity')}, ${v('#aState').toUpperCase()} ${v('#aZip')}`, overflowCount: layout.overflow.length, design: JSON.parse(JSON.stringify(state)), hp: '' };
   submitting = true; const btn = $('#submitBtn'); btn.disabled = true; btn.textContent = 'Sending…';
   let result;
   try {
@@ -468,7 +471,14 @@ function confetti() {
 }
 async function initGift() {
   document.body.classList.add('gift-mode');
+  const poss = GIFT_FOR ? (/s$/i.test(GIFT_FOR) ? GIFT_FOR + "'" : GIFT_FOR + "'s") : '';
   document.title = 'A gift for you · ' + (CFG.shopName || 'Your Year in Sports');
+  if (GIFT_FOR) {
+    const t = `${poss} Year in Sports`; $('#shopName').textContent = t; document.title = t;
+    const first = GIFT_FOR.split(/\s+/)[0]; state.name = first; $('#name').value = first; autoName = first; if ($('#cName')) $('#cName').value = GIFT_FOR;
+    redraw(); renderBill();
+  }
+  if (GIFT_HAND) { document.body.classList.add('hand'); }
   const info = await getGift();
   const bar = $('#giftBar'); bar.hidden = false;
   if (!info.ok) {
@@ -479,7 +489,7 @@ async function initGift() {
   giftGiver = info.giver; live.maxStickers = info.maxStickers || live.maxStickers; updateMeter();
   $('#giftTitle').textContent = `${info.giver} sent you a gift`;
   $('#giftMsg').textContent = info.message ? `“${info.message}”` : '';
-  document.querySelector('.card.order h2').textContent = 'Where should it go?';
+  document.querySelector('.card.order h2').textContent = GIFT_HAND ? 'Your details' : 'Where should it go?';
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;            // no animation for people who'd rather not
   try { $('.uw-bottle').innerHTML = `<img alt="" src="${samplePicture()}" width="100">`; } catch (e) {}
   const ov = $('#unwrap'), scene = $('#uwScene'); ov.hidden = false; document.body.style.overflow = 'hidden';
