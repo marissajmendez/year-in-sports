@@ -367,3 +367,7 @@ body.gift-mode .giftpromo b{display:block;margin-bottom:2px;color:#9e2a54}
 body.gift-mode .giftpromo a{display:inline-block;margin-top:8px;font-weight:700;color:#9e2a54}
 body.gift-mode #perk{display:none!important}
 .skinline{display:none!important}
+
+.giftpromo2{margin:14px 0 6px;padding:14px 16px;border-radius:14px;background:#f3e3e8;color:#2a1a20;text-align:center}
+.giftpromo2 b{display:block;margin-bottom:6px;color:#9e2a54}
+.giftpromo2 a{font-weight:700;color:#9e2a54}

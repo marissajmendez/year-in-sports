@@ -492,7 +492,7 @@ async function initGift() {
   $('#giftMsg').textContent = info.message ? `“${info.message}”` : '';
   document.querySelector('.card.order h2').textContent = GIFT_HAND ? 'Your details' : 'Where should it go?';
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;            // no animation for people who'd rather not
-  try { $('.uw-bottle').innerHTML = `<img alt="" src="${samplePicture()}" width="100">`; } catch (e) {}
+  $('.uw-bottle').innerHTML = `<img alt="" src="gift-bottle.png" width="100">`;
   const ov = $('#unwrap'), scene = $('#uwScene'); ov.hidden = false; document.body.style.overflow = 'hidden';
   let opened = false;
   const finish = () => { ov.classList.add('fade'); document.body.style.overflow = ''; setTimeout(() => (ov.hidden = true), 750); };
