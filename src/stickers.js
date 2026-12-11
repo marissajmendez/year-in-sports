@@ -157,7 +157,7 @@ export function buildItems(state) {
   const sk = state.skin || '';
   for (let i = 0; i < dots.length; i += 3) {
     const row = dots.slice(i, i + 3).map((d) => ({ icon: tone(d.icon, sk), color: CYCLE[(ci++) % 3] }));
-    items.push({ id: 'dots-' + i, type: 'dots', w: row.length * 0.72 + (row.length - 1) * 0.12 + 0.1, h: 0.82, dots: row });
+    items.push({ id: 'dots-' + i, type: 'dots', w: row.length * 0.84 + (row.length - 1) * 0.10 + 0.1, h: 0.9, dots: row });
   }
   const pal = PALETTES[state.palette] ? state.palette : DEFAULT_PALETTE;
   items.forEach((i) => (i.pal = pal));
@@ -257,11 +257,11 @@ export function drawSticker(ctx, it) {
     text(ctx, it.value, 0, -4, { size: vs, weight: 800, color: onCol(col, P.black) });
     text(ctx, it.label.toUpperCase(), 0, 26, { size: 15, weight: 700, color: onCol(col, P.black), spacing: 1 });
   } else if (it.type === 'dots') {
-    const R = 36, step = 84, x0 = -((it.dots.length - 1) * step) / 2;
+    const R = 36, step = 94, x0 = -((it.dots.length - 1) * step) / 2;
     it.dots.forEach((d, i) => {
       const cx = x0 + i * step;
       ctx.beginPath(); ctx.arc(cx, 0, R, 0, Math.PI * 2); const fillCol = P[d.color] || '#ffffff', n = parseInt(fillCol.slice(1), 16), lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
-      plate(ctx, fillCol, 6);
+      plate(ctx, fillCol, 12);
       lineIcon(ctx, d.icon, cx, 0, 46, lum < 0.4 ? '#ffffff' : P.black);
     });
   } else if (it.type === 'pill') {
