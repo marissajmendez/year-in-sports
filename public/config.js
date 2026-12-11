@@ -4,13 +4,13 @@
 window.BOTTLE_CONFIG = {
   shopName: "Your Year in Sports",
   tagline: "Design your custom stat bottle.",
-  price: 100,                               // fallback display price (Sheet is the real source)
+  price: 75, listPrice: 100, freeShipMin: 2,   // fallback display prices (Sheet is the real source)
   shipping: [
     { id: "pickup", label: "Local pickup (Austin, TX)", price: 0 },
     { id: "ship",   label: "Ship to me (USPS)",         price: 10 }
   ],
   // RESERVE MODE (pre-order): people reserve now, pay later once Strava's Year in Sport is out. When the Sheet is connected these come from its Settings tab.
-  reserve: { on: true, price: 75, fullPrice: 100, deadline: "December 15", eta: "December 10", pricePoints: [], freeShipMin: 2, bonusMin: 0, bonusText: "" },
+  reserve: { on: false, price: 75, fullPrice: 100, deadline: "December 15", eta: "December 10", pricePoints: [], freeShipMin: 2, bonusMin: 0, bonusText: "" },
   maxStickers: 14,                          // fallback; includes the name plate
   // Demo mode only (no orderEndpoint): codes the preview accepts. Live codes come from the Sheet.
   demoCodes: { FRIENDS25: { percent: 25 } },
@@ -29,7 +29,7 @@ window.BOTTLE_CONFIG = {
   intro: {
     eyebrow: "Handmade · Made to order",
     title: "Every activity counts.",
-    body: "Your year of miles, turned into stickers and applied by hand to your own bottle.",
+    body: "Strava's Year in Sport is out. Order now and pay by Venmo. Your bottle ships about 3 weeks after payment.",
     // the flip-sign line, shown at the very bottom of the page
     tagline: { before: "No matter the distance or miles apart,", words: ["running", "biking", "lifting", "gym", "yoga", "Pilates"], after: "friends are always close at heart." }
   },
@@ -47,10 +47,11 @@ window.BOTTLE_CONFIG = {
   ],
   // ✏️ REVIEW — these are sensible starting points, not legal advice.
   policies: [
-    { title: "Cancellations", text: "Cancel any time before production starts (usually within 48 hours of payment) for a full refund. Once production starts, orders can't be canceled because each bottle is personalized." },
-    { title: "Refunds", text: "Because every bottle is made to order with your own stats, returns and refunds for change of mind aren't available. If something is wrong with your order, see Replacements." },
-    { title: "Replacements", text: "If your bottle arrives damaged, or there is a mistake on our end (a misspelling we introduced, wrong sticker, misprint), email a photo within 7 days for a remake or refund. If a stat or spelling you entered was wrong, a remake is at cost." }
+    { title: "Cancel", text: "Cancel for a full refund any time before you pay, or within 24 hours of paying if your bottle hasn't been printed. Message Marissa to cancel." },
+    { title: "Returns", text: "Every bottle is personalized, so returns and exchanges aren't accepted." },
+    { title: "Problems", text: "If your bottle arrives damaged or a sticker is wrong, send a photo within 14 days and it will be replaced or fixed." }
   ],
+
   photos: [
     { src: "photos/bottle-1.jpg", alt: "Bottle with half-marathon race badges" },
     { src: "photos/bottle-2.jpg", alt: "Bottle with marathon badges and a logo-style badge" },
@@ -63,7 +64,7 @@ window.BOTTLE_CONFIG = {
     body: [
       "We became friends over water bottles and over running. So what better way to celebrate our friendship than a bottle with each friend's own stats on it?"
     ],
-    footer: "Handmade, one bottle at a time"
+    footer: "Made by Marissa. Questions? Text 916-317-1359."
   },
   heroArt: { plate: "hero-plate.png", rings: "hero-rings.png", fill: "hero-fill.png", halo: "hero-halo.png" },   // your "MY YEAR IN SPORT" name block; name + year are typed into it
   

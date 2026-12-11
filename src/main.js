@@ -10,7 +10,7 @@ const store = { get: (k) => { try { return sessionStorage.getItem(k); } catch (e
 
 /* ---------- live settings (Sheet is the source of truth when connected) ---------- */
 const niceDate = (v) => { if (!v) return ''; const d = /^[A-Z][a-z]{2} [A-Z][a-z]{2} \d/.test(String(v)) ? new Date(v) : null; return d && !isNaN(d) ? d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' }) : String(v); };
-const live = { reserve: Object.assign({ on: false, price: CFG.price, fullPrice: CFG.price, deadline: '', pricePoints: [], freeShipMin: 0, bonusMin: 0, bonusText: '' }, CFG.reserve || {}), price: CFG.price, shipPrice: (CFG.shipping.find((s) => s.id === 'ship') || { price: 8 }).price, open: true, closedMessage: '', maxStickers: CFG.maxStickers };
+const live = { reserve: Object.assign({ on: false, price: CFG.price, fullPrice: CFG.price, deadline: '', pricePoints: [], freeShipMin: 0, bonusMin: 0, bonusText: '' }, CFG.reserve || {}), price: CFG.price, listPrice: CFG.listPrice || 0, freeShipMin: CFG.freeShipMin || 0, shipPrice: (CFG.shipping.find((s) => s.id === 'ship') || { price: 8 }).price, open: true, closedMessage: '', maxStickers: CFG.maxStickers };
 let applied = null; // { code, percent }
 
 const DIST = ['5K', '10K', '10 MI', '13.1', '26.2', '50K', '50 MI', '100 MI', 'TRI', 'RIDE'];
@@ -46,7 +46,7 @@ const giftMode = !!GIFT_TOKEN;
 const QP = new URLSearchParams(location.search), QH = new URLSearchParams(location.hash.slice(1));
 const GIFT_FOR = String(QP.get('for') || QH.get('for') || '').replace(/[^\p{L}\p{M}' .-]/gu, '').trim().slice(0, 28);   // optional: the recipient's name, for "Jon's Year in Sports"
 const GIFT_FULL = String(QP.get('full') || QH.get('full') || '').replace(/[^\p{L}\p{M}' .-]/gu, '').trim().slice(0, 60);   // optional: recipient's full name for the details form
-const GIFT_HAND = (QP.get('hand') || QH.get('hand') || '') === '1';                                                            // optional: hand-delivered, so no address needed
+let GIFT_HAND = (QP.get('hand') || QH.get('hand') || '') === '1';                                                            // optional: hand-delivered, so no address needed
 const blank = () => { const f = fresh(); f.stats.forEach((x) => { x.value = ''; x.on = false; }); f.races = []; f.customBadges = []; f.pills.forEach((x) => (x.on = false)); return f; };
 let state = fresh();   // gift recipients start from the same sample bottle as the main page
 if (!giftMode) { try { const s = JSON.parse(localStorage.getItem('bottle_state') || 'null'); if (s && s.stats && s.v === 2) state = upgrade(s); } catch (e) {} }
@@ -99,10 +99,10 @@ function flash(msg) { const n = $('#capNote'); n.textContent = msg; n.hidden = f
 function updateMeter() {
   const n = count(), max = live.maxStickers, m = $('#meter'), note = $('#capNote');
   if (n > max) {
-    m.className = 'meter over'; m.textContent = `${n} of ${max} stickers — that's ${n - max} too many. Remove ${n - max} to place your order.`;
+    m.hidden = false; m.className = 'meter over'; m.textContent = `${n} of ${max} stickers — that's ${n - max} too many. Remove ${n - max} to place your order.`;
     note.hidden = false; note.textContent = `The most that fit on a bottle is ${max} (including the name plate).`;
   } else {
-    m.className = 'meter'; m.textContent = `${n} of ${max} stickers${n === max ? ' — your bottle is full' : ' — room for ' + (max - n) + ' more'}${layout && layout.scale < 0.98 ? ' (sized down a touch to fit)' : ''}. Emoji circles are free and don't count.`;
+    m.className = 'meter'; m.textContent = n === max ? `${n} of ${max} stickers. Your bottle is full.` : `${n} of ${max} stickers. Room for ${max - n} more.`; m.hidden = n <= 1;
     note.hidden = true;
   }
   updateSubmit();
@@ -218,18 +218,19 @@ function calc() {
   const uD = r2((unit * pct) / 100), uA = r2(unit - uD);
   const nOwnReal = ownCount(), nGift = cart.gifts, empty = nOwnReal + nGift === 0;
   const nOwn = empty ? 1 : nOwnReal, n = nOwn + nGift;            // an empty cart previews the price of one bottle
-  const freeShip = R.on && R.freeShipMin > 0 && n >= R.freeShipMin;
-  const shipOwn = !freeShip && shipChoice() === 'ship' && nOwn > 0 ? live.shipPrice : 0, shipGift = freeShip ? 0 : nGift * live.shipPrice;
+  const freeShip = live.freeShipMin > 0 && n >= live.freeShipMin;
+  const nGiftShip = Array.from({ length: nGift }, (_, i) => (cart.giftInfo[i] || {}).delivery !== 'hand').filter(Boolean).length;   // gifts the giver hand-delivers don't ship
+  const shipOwn = !freeShip && shipChoice() === 'ship' && nOwn > 0 ? live.shipPrice : 0, shipGift = freeShip ? 0 : nGiftShip * live.shipPrice;
   const shipTotal = r2(shipOwn + shipGift);
-  const early = R.on && R.fullPrice > R.price ? r2(R.fullPrice - R.price) : 0, list = early ? R.fullPrice : unit;
-  return { unit, list, early, earlySave: r2(early * n), pct, code: !R.on && applied ? applied.code : '', unitDisc: uD, unitAfter: uA, n, nOwn, nGift, freeShip, bonus: R.on && R.bonusMin > 0 && n >= R.bonusMin, original: r2(unit * n), discount: r2(uD * n), after: r2(uA * n), shipOwn, shipGift, ship: shipTotal, total: r2(uA * n + shipTotal) };
+  const LP = R.on ? R.fullPrice : live.listPrice, early = LP > unit ? r2(LP - unit) : 0, list = early ? LP : unit;
+  return { unit, list, early, earlySave: r2(early * n), pct, code: !R.on && applied ? applied.code : '', unitDisc: uD, unitAfter: uA, n, nOwn, nGift, nGiftShip, freeShip, bonus: R.on && R.bonusMin > 0 && n >= R.bonusMin, original: r2(unit * n), discount: r2(uD * n), after: r2(uA * n), shipOwn, shipGift, ship: shipTotal, total: r2(uA * n + shipTotal) };
 }
 function renderBill() {
   const p = calc();
   const R = RES(); document.body.classList.toggle('reserve', !!R.on && !giftMode);
-  $('#priceTop').innerHTML = R.on && R.fullPrice > R.price ? `<s>${money(R.fullPrice)}</s>${money(p.unit)}` : p.unitDisc ? `<s>${money(p.unit)}</s>${money(p.unitAfter)}` : money(p.unit);
-  $('#priceSub').innerHTML = R.on ? `early reserve price${R.deadline ? '<br>until ' + niceDate(R.deadline) : ''}` : p.pct ? esc(`${p.pct}% off applied`) : p.n > 1 ? 'per bottle' : 'custom bottle';
-  const perk = $('#perk'); const perks = R.on ? [R.freeShipMin > 0 ? (p.freeShip ? '✓ Free shipping on your order' : `Order ${R.freeShipMin}+ bottles and shipping is free`) : '', R.bonusMin > 0 && R.bonusText ? (p.bonus ? `✓ Plus ${R.bonusText}` : `Order ${R.bonusMin}+ and get ${R.bonusText}`) : ''].filter(Boolean) : []; perk.hidden = !perks.length; perk.innerHTML = perks.map(esc).join('<br>');
+  $('#priceTop').innerHTML = p.early && !p.unitDisc ? `<s>${money(p.list)}</s>${money(p.unit)}` : p.unitDisc ? `<s>${money(p.unit)}</s>${money(p.unitAfter)}` : money(p.unit);
+  $('#priceSub').innerHTML = R.on ? `early reserve price${R.deadline ? '<br>until ' + niceDate(R.deadline) : ''}` : p.pct ? esc(`${p.pct}% off applied`) : p.early ? 'early price' : p.n > 1 ? 'per bottle' : 'custom bottle';
+  const perk = $('#perk'); const perks = [live.freeShipMin > 0 ? (p.freeShip ? '✓ Free shipping on your order' : `Order ${live.freeShipMin}+ bottles and shipping is free`) : '', R.on && R.bonusMin > 0 && R.bonusText ? (p.bonus ? `✓ Plus ${R.bonusText}` : `Order ${R.bonusMin}+ and get ${R.bonusText}`) : ''].filter(Boolean); perk.hidden = !perks.length; perk.innerHTML = perks.map(esc).join('<br>');
   const ownOn = p.nOwn > 0 && (ownCount() > 0 || cart.gifts === 0);
   const rsvNow = !!R.on && !giftMode;
   $('#shipRows').style.display = ownOn && !rsvNow ? '' : 'none';
@@ -242,13 +243,13 @@ function renderBill() {
   $('#addGift').textContent = rsvNow ? '🎁 Reserve a bottle for a friend' : '🎁 Gift a bottle to a friend';
   $('#bill').innerHTML =
     `<div class="ln"><span>${p.n > 1 ? `${p.n} custom bottles × ${money(p.list)}` : 'Custom bottle'}</span><span>${p.discount ? `<s>${money(p.original)}</s>` : money(r2(p.list * p.n))}</span></div>` +
-    (p.early ? `<div class="ln disc"><span>Early reserve price savings</span><span>−${money(p.earlySave)}</span></div>` : '') +
+    (p.early ? `<div class="ln disc"><span>Early price savings</span><span>−${money(p.earlySave)}</span></div>` : '') +
     (p.discount ? `<div class="ln disc"><span>Discount ${esc(p.code)} (${p.pct}% off${p.n > 1 ? ' each' : ''})</span><span>−${money(p.discount)}</span></div><div class="ln"><span>Price after discount</span><span>${money(p.after)}</span></div>` : '') +
     (p.nOwn > 0 ? `<div class="ln"><span>${p.freeShip ? 'Shipping (free with 2+ bottles)' : R.on ? 'Shipping (estimated)' : shipChoice() === 'ship' ? `Shipping (USPS)${p.nOwn > 1 ? ', your bottles together' : ''}` : 'Local pickup'}</span><span>${p.shipOwn ? money(p.shipOwn) : 'free'}</span></div>` : '') +
-    (p.nGift && !p.freeShip ? `<div class="ln"><span>Gift shipping (${p.nGift} × ${money(live.shipPrice)}), sent straight to your friend${p.nGift > 1 ? 's' : ''}</span><span>${money(p.shipGift)}</span></div>` : '') +
+    (p.nGiftShip && !p.freeShip ? `<div class="ln"><span>Gift shipping (${p.nGiftShip} × ${money(live.shipPrice)}), sent straight to your friend${p.nGiftShip > 1 ? 's' : ''}</span><span>${money(p.shipGift)}</span></div>` : '') +
     `<div class="ln total"><span>${R.on ? 'Estimated total · pay later' : 'Total'}</span><b>${money(p.total)}</b></div>`;
   [...document.querySelectorAll('#shipRows label span')].forEach((sp) => { const id = sp.dataset.id; sp.textContent = id === 'ship' ? '+' + money(live.shipPrice) : 'free'; });
-  renderCart(); updateCartBar(); updateSubmit();
+  renderCart(); renderGiftForms(); updateCartBar(); updateSubmit();
 }
 
 let orderInView = false;
@@ -275,11 +276,11 @@ function renderCart() {
   const p = calc(), amt = p.early ? `<s>${money(p.list)}</s> ${money(p.unitAfter)}` : money(p.unitAfter), dot = (n) => `<span class="thumb">${esc((n || '?').trim().charAt(0).toUpperCase())}</span>`;
   const rows = cart.bottles.map((b, i) => `<li>${dot(b.name)}<span class="nm"><b>${esc(b.name)}</b><small>Custom bottle · ${designCount(b.design)} stickers</small><span class="acts"><button type="button" data-edit="${i}">Edit</button><button type="button" data-rm="${i}">Remove</button></span></span><span class="amt">${amt}</span></li>`);
   if (state.name.trim()) rows.push(`<li class="cur">${dot(state.name)}<span class="nm"><b>${esc(state.name.trim())}</b><small>Custom bottle · ${count()} stickers · editing now</small></span><span class="amt">${amt}</span></li>`);
-  if (cart.gifts) rows.push(`<li><span class="thumb gift">🎁</span><span class="nm"><b>Gift bottle${cart.gifts > 1 ? 's' : ''}</b><small>${RES().on ? "You'll add your friends' details when stats are out" : 'your friend' + (cart.gifts > 1 ? 's design' : ' designs') + ' their own'}</small><span class="step"><button type="button" data-g="-1" aria-label="Fewer gifts">−</button><b>${cart.gifts}</b><button type="button" data-g="1" aria-label="More gifts">+</button></span></span><span class="amt">${p.early ? `<s>${money(r2(p.list * cart.gifts))}</s> ` : ''}${money(r2(p.unitAfter * cart.gifts))}</span></li>`);
+  if (cart.gifts) rows.push(`<li><span class="thumb gift">🎁</span><span class="nm"><b>Gift bottle${cart.gifts > 1 ? 's' : ''}</b><small>${RES().on ? "You'll add your friends' details when stats are out" : 'your friend' + (cart.gifts > 1 ? 's get' : ' gets') + ' a link to add their own stats'}</small><span class="step"><button type="button" data-g="-1" aria-label="Fewer gifts">−</button><b>${cart.gifts}</b><button type="button" data-g="1" aria-label="More gifts">+</button></span></span><span class="amt">${p.early ? `<s>${money(r2(p.list * cart.gifts))}</s> ` : ''}${money(r2(p.unitAfter * cart.gifts))}</span></li>`);
   if (!rows.length) rows.push('<li class="empty"><span class="nm"><small>Your cart is empty. Type a name on your bottle above to add it, or gift a bottle to a friend.</small></span></li>');
   const nb = ownCount() + cart.gifts; $('#cartCount').textContent = nb ? `${nb} bottle${nb > 1 ? 's' : ''}` : '';
   $('#cartList').innerHTML = rows.join('');
-  $('#giftHelp').hidden = $('#giftMsgWrap').hidden = !cart.gifts || (RES().on && !giftMode);
+  $('#giftHelp').hidden = true; $('#giftMsgWrap').hidden = !cart.gifts || (RES().on && !giftMode);
   $('#cartList').querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { cart.bottles.splice(+b.dataset.rm, 1); saveCart(); renderBill(); }));
   $('#cartList').querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => {
     const i = +b.dataset.edit, mine = cart.bottles[i], cur = state.name.trim() ? { name: state.name.trim(), design: JSON.parse(JSON.stringify(state)) } : null;
@@ -299,9 +300,18 @@ $('#addToCart').onclick = () => {
 };
 $('#addGift').onclick = () => {
   if (ownCount() + cart.gifts >= MAX_CART) return cartMsg(`Up to ${MAX_CART} bottles per order.`);
-  cart.gifts++; saveCart(); renderBill(); cartMsg(RES().on ? 'Added. You\'ll add your friend\'s details once stats are out.' : 'Gift added. You\'ll get a private link to send your friend once you place the order.', false);
+  cart.gifts++; saveCart(); renderBill(); cartMsg(RES().on ? 'Added. You\'ll add your friend\'s details once stats are out.' : 'Gift added. Add your friend\'s details below.', false);
 };
 $('#giftMessage').addEventListener('input', () => {});
+function renderGiftForms() {
+  const box = $('#giftForms'); if (!box) return;
+  const n = giftMode || RES().on ? 0 : cart.gifts;
+  if (box.dataset.n === String(n)) return; box.dataset.n = String(n);
+  while (cart.giftInfo.length < n) cart.giftInfo.push({ name: '', contact: '', delivery: 'ship' });
+  box.innerHTML = Array.from({ length: n }, (_, i) => { const g = cart.giftInfo[i];
+    return `<div class="gform"><b>🎁 Gift${n > 1 ? ' ' + (i + 1) : ''}</b><div class="grid2"><label class="f"><span class="lt">Friend's first name</span><input data-gi="${i}" data-k="name" value="${esc(g.name || '')}" maxlength="40" autocomplete="off"></label><label class="f"><span class="lt">Their email or phone</span><input data-gi="${i}" data-k="contact" value="${esc(g.contact || '')}" maxlength="60" autocomplete="off" placeholder="for their gift link"></label></div><div class="radios"><label><input type="radio" name="gd${i}" value="ship" data-gi="${i}" data-k="delivery"${g.delivery !== 'hand' ? ' checked' : ''}><span>Ship it to them</span></label><label><input type="radio" name="gd${i}" value="hand" data-gi="${i}" data-k="delivery"${g.delivery === 'hand' ? ' checked' : ''}><span>I'll hand-deliver it</span></label></div></div>`; }).join('');
+}
+$('#giftForms').addEventListener('input', (e) => { const t = e.target, i = Number(t.dataset.gi); if (isNaN(i) || !cart.giftInfo[i]) return; cart.giftInfo[i][t.dataset.k] = t.type === 'radio' ? (t.checked ? t.value : cart.giftInfo[i].delivery) : t.value; saveCart(); if (t.dataset.k === 'delivery') renderBill(); });
 
 /* ---------- discount codes ---------- */
 async function lookupCode(raw) {
@@ -389,6 +399,9 @@ $('#orderForm').addEventListener('submit', async (e) => {
   if (!v('#cName') || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('#cEmail'))) return fail('Add your name and valid email for order updates.');
   const sh = nOwn > 0 ? shipChoice() : 'pickup';
   if (sh !== 'pickup' && !live.reserve.on && (!v('#aStreet') || !v('#aCity') || v('#aState').length !== 2 || !v('#aZip'))) return fail('Add your full shipping address (2-letter state).');
+  if (!live.reserve.on) for (let i = 0; i < nGift; i++) { const g = cart.giftInfo[i] || {}, c = String(g.contact || '').trim();
+    if (!String(g.name || '').trim()) return fail(`Add the first name of your friend for gift ${i + 1}.`);
+    if (!(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c) || c.replace(/\D/g, '').length >= 10)) return fail(`Add an email or phone number for ${String(g.name).trim()}, so they get their gift link.`); }
   if (!live.reserve.on && !$('#agree').checked) return fail('Please tick the box to confirm you have reviewed the policies.');
   if (!live.reserve.on && $('#code').value.trim() && !applied) return fail('Press Apply to check your discount code, or clear it.');
 
@@ -400,7 +413,7 @@ $('#orderForm').addEventListener('submit', async (e) => {
   // a small picture of each design, emailed back to the customer as a keepsake
   const previews = list.map((b) => { try { const lay = layoutBottle(buildItems(b.design)), c = document.createElement('canvas'); renderBand(c, lay, 80, { shift: heroShift(lay), bg: '#ffffff', wrap: false }); return c.toDataURL('image/jpeg', 0.82); } catch (e) { return ''; } });
   const payload = {
-    previews, bottles: list, gifts: nGift, giftMessage: nGift && !live.reserve.on ? v('#giftMessage') : '',  customerName: v('#cName'), email: v('#cEmail'), phone: v('#cPhone'),
+    previews, bottles: list, gifts: nGift, giftFriends: cart.giftInfo.slice(0, nGift).map((g) => ({ name: String(g.name || '').trim(), contact: String(g.contact || '').trim(), delivery: g.delivery === 'hand' ? 'hand' : 'ship' })), giftMessage: nGift && !live.reserve.on ? v('#giftMessage') : '',  customerName: v('#cName'), email: v('#cEmail'), phone: v('#cPhone'),
     shippingId: sh, address: sh === 'pickup' || live.reserve.on ? '' : `${v('#aStreet')}, ${v('#aCity')}, ${v('#aState').toUpperCase()} ${v('#aZip')}`,
     payMethod: $('#payMethod').value, code: !live.reserve.on && applied ? applied.code : '', reserve: !!live.reserve.on, pricePoint: live.reserve.on ? Number((document.querySelector('input[name=pp]:checked') || {}).value) || 0 : 0, notes: v('#notes'), policiesAccepted: true, hp: '',
   };
@@ -426,7 +439,7 @@ $('#orderForm').addEventListener('submit', async (e) => {
     submitting = false; updateSubmit();
     return fail(x.server ? x.message : NOT_SENT);
   }
-  submitting = false;
+  submitting = false; result.friends = payload.giftFriends;
   cart = { bottles: [], gifts: 0, giftInfo: [] }; saveCart(); $('#giftMessage').value = GIFT_DEFAULT; renderBill();
   showDone(result);
 });
@@ -438,7 +451,7 @@ async function submitGift(fail, v) {
   if (!v('#cName') || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('#cEmail'))) return fail('Add your name and valid email for order updates.');
   if (!GIFT_HAND && (!v('#aStreet') || !v('#aCity') || v('#aState').length !== 2 || !v('#aZip'))) return fail('Add the address to send your bottle to (2-letter state).');
   const gift = { token: GIFT_TOKEN, bottleName: state.name.trim(), recipientName: v('#cName'), email: v('#cEmail'), phone: v('#cPhone'), notes: v('#notes'),
-    address: GIFT_HAND ? 'Hand-delivered by Marissa' : `${v('#aStreet')}, ${v('#aCity')}, ${v('#aState').toUpperCase()} ${v('#aZip')}`, overflowCount: layout.overflow.length, design: JSON.parse(JSON.stringify(state)), hp: '' };
+    address: GIFT_HAND ? 'Hand-delivered' : `${v('#aStreet')}, ${v('#aCity')}, ${v('#aState').toUpperCase()} ${v('#aZip')}`, overflowCount: layout.overflow.length, design: JSON.parse(JSON.stringify(state)), hp: '' };
   submitting = true; const btn = $('#submitBtn'); btn.disabled = true; btn.textContent = 'Sending…';
   let result;
   try {
@@ -479,8 +492,9 @@ async function initGift() {
     state.name = GIFT_FOR; $('#name').value = GIFT_FOR; autoName = GIFT_FULL || GIFT_FOR; if ($('#cName')) $('#cName').value = GIFT_FULL || GIFT_FOR;
     redraw(); renderBill();
   }
-  if (GIFT_HAND) { document.body.classList.add('hand'); }
   const info = await getGift();
+  if (info.hand) GIFT_HAND = true;
+  if (GIFT_HAND) { document.body.classList.add('hand'); }
   const bar = $('#giftBar'); bar.hidden = false;
   if (!info.ok) {
     $('#giftTitle').textContent = info.redeemed ? 'This gift is all set' : "This gift link can't be used";
@@ -552,8 +566,8 @@ function showDone(o) {
   }
   const base = location.origin === 'null' ? location.href.split(/[?#]/)[0] : location.origin + location.pathname;
   const gl = (o.gifts || []).map((g, i) => ({ n: i + 1, url: `${base}?gift=${g.token}` }));
-  $('#giftLinks').innerHTML = rsv && gl.length ? `<p class="sub">🎁 When it's time, you'll add your friends' details and choose delivery or shipping for each gift.</p>` : gl.length ? `<div class="giftlinks"><h3>🎁 Your gift link${gl.length > 1 ? 's' : ''}</h3><p class="sub tight">Send each link to the person it's for. They pick their own stats and give their address — they never see prices. (Saved in your confirmation email too.)${rsv ? ' <b>Hold these until Strava\'s Year in Sport is out</b>, so your friend has their stats to add.' : ''}</p>` +
-    gl.map((g) => `<div class="copyrow"><span class="mono">Gift ${g.n}</span><button type="button" data-c="${esc(g.url)}">Copy link</button>${navigator.share ? `<button type="button" data-share="${esc(g.url)}">Share…</button>` : ''}</div>`).join('') + '</div>' : '';
+  $('#giftLinks').innerHTML = rsv && gl.length ? `<p class="sub">🎁 When it's time, you'll add your friends' details and choose delivery or shipping for each gift.</p>` : gl.length ? `<div class="giftlinks"><h3>🎁 Your gift${gl.length > 1 ? 's' : ''}</h3>` +
+    gl.map((g, i) => { const f = (o.friends || [])[i] || {}, name = esc(f.name || 'your friend'), mail = /@/.test(f.contact || ''); return mail ? `<p class="sub tight">✉️ ${name} was emailed their gift link. Nothing more for you to do.</p>` : `<p class="sub tight">Text ${name} this link so they can add their stats.</p><div class="copyrow"><span class="mono">${name}</span><button type="button" data-c="${esc(g.url + (f.name ? '&for=' + encodeURIComponent(f.name) : '') + (f.delivery === 'hand' ? '&hand=1' : ''))}">Copy link</button></div>`; }).join('') + '</div>' : '';
   if (o.demo && gl.length && !rsv) $('#giftLinks').insertAdjacentHTML('beforeend', gl.map((g, i) => `<div class="copyrow"><button type="button" data-preview="${esc(o.gifts[i].token)}">▶ Preview what friend ${g.n} sees</button></div>`).join(''));
   $('#giftLinks').querySelectorAll('[data-preview]').forEach((b) => (b.onclick = () => { location.hash = 'gift=' + b.dataset.preview; location.reload(); }));
   $('#giftLinks').querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => copy(b.dataset.c, b)));
@@ -610,7 +624,7 @@ async function loadLive() {
   try {
     const j = await (await fetch(`${CFG.orderEndpoint}?action=config`)).json();
     if (j && j.ok) {
-      live.price = j.price; live.shipPrice = (j.shipping.find((s) => s.id === 'ship') || { price: live.shipPrice }).price;
+      live.price = j.price; live.listPrice = j.listPrice || 0; live.freeShipMin = j.freeShipMin || 0; live.shipPrice = (j.shipping.find((s) => s.id === 'ship') || { price: live.shipPrice }).price;
       if (j.reserve) live.reserve = Object.assign({}, live.reserve, j.reserve);
       live.open = j.open; live.closedMessage = j.closedMessage; live.maxStickers = j.maxStickers || live.maxStickers;
     }

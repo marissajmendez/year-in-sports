@@ -97,7 +97,7 @@
       <div class="row2"><label class="f grow">Your name *<input id="cName" name="name" autocomplete="name" required></label></div>
       <div class="row2">
         <label class="f grow">Email *<input id="cEmail" name="email" type="email" autocomplete="email" required></label>
-        <label class="f grow"><span class="lt">Phone <em>(for order updates)</em></span><input id="cPhone" name="tel" type="tel" autocomplete="tel"></label>
+        <label class="f grow"><span class="lt">Phone <em>(for order updates and questions)</em></span><input id="cPhone" name="tel" type="tel" autocomplete="tel"></label>
       </div>
 
       <div class="cart" id="cartBox">
@@ -109,7 +109,8 @@
         </div>
         <p class="codemsg" id="cartMsg" hidden></p>
         <p class="sub tight" id="giftHelp" hidden></p>
-        <label class="f" id="giftMsgWrap" hidden><span class="lt">Message for your friend <em>(optional, shown when they open the gift)</em></span><textarea id="giftMessage" rows="2" maxlength="240" placeholder="Happy Holidays! Can't wait to see this on your next long run."></textarea></label>
+        <div id="giftForms"></div>
+        <label class="f" id="giftMsgWrap" hidden><span class="lt">Note for your friend <em>(optional, one or two lines, included in their invite)</em></span><textarea id="giftMessage" rows="2" maxlength="240" placeholder="Happy Holidays! Can't wait to see this on your next long run."></textarea></label>
       </div>
 
       <div class="eta" id="eta" hidden></div>
@@ -149,10 +150,11 @@
         <summary>Cancellation, refund &amp; replacement policy</summary>
         <div id="policyBody"></div>
       </details>
-      <label class="agree"><input type="checkbox" id="agree"> <span>Reviewed the policies. Understood: this bottle is personalized and made to order.</span></label>
+      <label class="agree"><input type="checkbox" id="agree"> <span>I've read the policy. This bottle is personalized and made to order.</span></label>
 
       <p class="disclaimer inline">This is just a mockup — your actual bottle will vary slightly.</p>
-      <p class="steps-note" id="stepsNote">Placing the order <b>doesn't charge you</b>. You'll pay by Venmo next, and your bottle starts once payment arrives.</p>
+      <p class="disclaimer inline">Personalized, so no returns. Cancel any time before it's printed.</p>
+      <p class="steps-note" id="stepsNote">Payment is collected via Venmo, then your bottle goes into production.</p>
       <button class="submit" id="submitBtn" type="submit">Place order</button>
       <p class="err" id="err" hidden></p>
     </div>

@@ -371,3 +371,8 @@ body.gift-mode #perk{display:none!important}
 .giftpromo2{margin:14px 0 6px;padding:14px 16px;border-radius:14px;background:#f3e3e8;color:#2a1a20;text-align:center}
 .giftpromo2 b{display:block;margin-bottom:6px;color:#9e2a54}
 .giftpromo2 a{font-weight:700;color:#9e2a54}
+.gform{margin:10px 0;padding:12px 14px;border:1px solid #e3d6da;border-radius:14px;background:#fbf6f7}
+.gform>b{display:block;margin-bottom:6px;color:#9e2a54}
+.gform .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:520px){.gform .grid2{grid-template-columns:1fr}}
+.gform .radios{margin:2px 0 0}
