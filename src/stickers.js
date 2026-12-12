@@ -182,7 +182,7 @@ export function drawSticker(ctx, it) {
       // year goes where "MY" was; the first name goes in the pill (shrinks to fit, so any name works)
       if (it.year) text(ctx, it.year, ox + 236 * S, oy + 177 * S, { size: 33, weight: 800, color: P.black, family: IN, spacing: 1 });
       const first = (it.name || '').trim().split(/\s+/)[0].toUpperCase();
-      let ns = 21; while (ns > 9 && measure(`800 ${ns}px ${IN}`, first) + first.length * 1.2 > 64) ns -= 0.5;
+      let ns = 21; while (ns > 9 && measure(`800 ${ns}px ${IN}`, first) + first.length * 1.2 > 64) ns -= 0.5; if (it.nsCap) ns = Math.min(ns, it.nsCap);
       text(ctx, first, ox + 236 * S, oy + 433 * S, { size: ns, weight: 800, color: P.black, family: IN, spacing: 1.2 });
     } else {
       rr(ctx, -100, -100, 200, 120, 16); plate(ctx, '#fff', 6);
@@ -393,6 +393,36 @@ export function renderBand(canvas, layout, ppi, { shiftHalf = false, shift: shif
 }
 
 /* ---------- gang sheet (admin) ---------- */
+/** Font size the name pill settles on for a first name (shrinks to fit). */
+export function nameSize(name) {
+  const IN = "Inter,'Helvetica Neue',Arial,sans-serif", first = (name || '').trim().split(/\s+/)[0].toUpperCase();
+  let ns = 21; while (ns > 9 && measure(`800 ${ns}px ${IN}`, first) + first.length * 1.2 > 64) ns -= 0.5; return ns;
+}
+/** One block per bottle, left to right. Name block, circles and word stickers stack in the first column(s); the stats stack together in the next. */
+export function packBottles(bottles, { sheetW = 22, sheetH = 6, gap = 0.15, colGap = 0.3, bottleGap = 0.6, margin = 0.3 } = {}) {
+  const boxes = [], limit = sheetH - margin * 2, usable = sheetW - margin * 2;
+  let x = 0, y0 = margin, bandH = 0;
+  bottles.forEach((b) => {
+    const mk = (e) => ({ ...e, w: e.item.w * e.scale + 0.12, h: e.item.h * e.scale + 0.12 });
+    const all = b.entries.map(mk), stats = all.filter((e) => e.item.type === 'stat' || e.item.type === 'seal' || e.item.type === 'race'), rest = all.filter((e) => !stats.includes(e));
+    const cols = [];
+    [rest, stats].forEach((group) => {
+      let col = null, h = 0;
+      group.forEach((e) => { if (!col || h + gap + e.h > limit) { col = []; cols.push(col); h = 0; } h += (col.length ? gap : 0) + e.h; col.push(e); });
+    });
+    const blockW = cols.reduce((a, c) => a + Math.max(...c.map((e) => e.w)) + colGap, -colGap);
+    if (x > 0 && x + blockW > usable) { x = 0; y0 += bandH + bottleGap; bandH = 0; }
+    let cx = x;
+    cols.forEach((col) => {
+      const cw = Math.max(...col.map((e) => e.w)); let y = y0;
+      col.forEach((e) => { e.x = margin + cx + (cw - e.w) / 2; e.y = y; y += e.h + gap; boxes.push(e); bandH = Math.max(bandH, y - gap - y0); });
+      cx += cw + colGap;
+    });
+    x += blockW + bottleGap;
+  });
+  return { boxes, sheetW, height: Math.max(sheetH, y0 + bandH + margin) };
+}
+
 export function packGang(entries, { sheetW = 22, gap = 0.3, margin = 0.3 } = {}) {
   // entries: [{orderId, item, scale}]
   const boxes = entries

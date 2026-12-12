@@ -1,4 +1,4 @@
-import { buildItems, layoutBottle, renderBand, packGang, renderGang, ensureFonts, setHeroImage } from './stickers.js';
+import { buildItems, layoutBottle, renderBand, packGang, packBottles, nameSize, renderGang, ensureFonts, setHeroImage } from './stickers.js';
 const CFG = window.BOTTLE_CONFIG || {};
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -123,13 +123,16 @@ async function setStatus(ids, status, autoSelect = false) {
 }
 
 function rebuild() {
-  const entries = [];
+  const entries = [], bottles = [];
   orders.filter((o) => selected.has(o.orderId) && o.design).forEach((o) => {
-    const lay = layoutBottle(buildItems(o.design));
-    lay.placements.forEach((p) => entries.push({ orderId: o.orderId, item: p.item, scale: p.scale }));
-    lay.overflow.forEach((it) => entries.push({ orderId: o.orderId, item: it, scale: 0.8 }));
+    const lay = layoutBottle(buildItems(o.design)), mine = [];
+    lay.placements.forEach((p) => mine.push({ orderId: o.orderId, item: p.item, scale: p.scale }));
+    lay.overflow.forEach((it) => mine.push({ orderId: o.orderId, item: it, scale: 0.8 }));
+    bottles.push({ orderId: o.orderId, entries: mine }); entries.push(...mine);
   });
-  pack = packGang(entries);
+  const cap = Math.min(...entries.filter((e) => e.item.type === 'hero').map((e) => nameSize(e.item.name)));   // every name pill prints at the same size
+  entries.forEach((e) => { if (e.item.type === 'hero' && Number.isFinite(cap)) e.item.nsCap = cap; });
+  pack = packBottles(bottles);
   const unpaid = orders.filter((o) => selected.has(o.orderId) && isUnpaid(o));
   const w = $('#unpaidWarn'); w.hidden = !unpaid.length; w.textContent = unpaid.length ? `${unpaid.length} selected order(s) are not marked Paid yet: ${unpaid.map((o) => o.orderId).join(', ')}. Don't print them until payment lands.` : '';
   const sq = pack.height * pack.sheetW, used = pack.boxes.reduce((a, b) => a + b.w * b.h, 0);
