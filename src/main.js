@@ -21,7 +21,7 @@ const STAT_DEFS = [
   { key: 'days', label: 'Total days active', unit: '', value: '216', on: true },
 ];
 const ACTIVITIES = [['Running', '🏃'], ['Biking', '🚴'], ['Yoga', '🧘'], ['Pilates', '🤸'], ['Gym', '🏋️'], ['Swimming', '🏊'], ['Hiking', '🥾'], ['Walking', '🚶']];
-const MILESTONES = [['Got engaged', '💎'], ['Got married', '💍'], ['Moved', '📦'], ['New job', '💼'], ['New dog', '🐶'], ['New baby', '👶'], ['Graduated', '🎓'], ['Bought a home', '🔑']];
+const MILESTONES = [['Got engaged', '💎'], ['Got married', '💍'], ['Moved', '📦'], ['New job', '💼'], ['New dog', '🐶'], ['New baby', '👶'], ['Graduated', '🎓'], ['Bought a home', '🔑'], ['Launched a business', '✨']];
 const PILLS = ['Powered by kudos', 'Miles over excuses', 'Show up daily'];
 const YEAR = '2026';
 const SAMPLE_ON = new Set(['Running', 'Biking', 'Yoga', 'Hiking', 'New job', 'Moved']);
