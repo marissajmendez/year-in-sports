@@ -37,7 +37,7 @@ var DEFAULTS = [
 /* ---------- small helpers ---------- */
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function key_() { return PropertiesService.getScriptProperties().getProperty('ADMIN_KEY'); }
-function ss_() { return SpreadsheetApp.getActiveSpreadsheet(); }
+function ss_() { return SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById('1eCNLt7fTQKfmdXCeA1rB3k51evEo_RpXnDbfj5SOyZg'); }   // works bound to the Sheet or standalone
 function clean_(v, max) {
   var s = String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max || 200);
   return /^[=+\-@]/.test(s) ? "'" + s : s;            // block spreadsheet formula injection
