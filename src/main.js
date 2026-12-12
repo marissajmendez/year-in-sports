@@ -361,7 +361,7 @@ $('#payMethod').innerHTML = (payKeys.length ? payKeys : ['venmo']).map((k) => `<
 
 function updateSubmit() {
   const b = $('#submitBtn');
-  const label = giftMode ? 'Save my stats' : RES().on ? 'Reserve my bottle' : 'Place order';
+  const label = giftMode ? 'Finalize' : RES().on ? 'Reserve my bottle' : 'Place order';
   if (!live.open && !giftMode) { b.disabled = true; b.textContent = 'Orders paused'; return; }
   if (state.name.trim() && count() > live.maxStickers) { b.disabled = true; b.textContent = `Remove ${count() - live.maxStickers} sticker${count() - live.maxStickers === 1 ? '' : 's'} to order`; return; }
   if (!submitting) { b.disabled = false; b.textContent = label; }
@@ -445,38 +445,41 @@ $('#orderForm').addEventListener('submit', async (e) => {
 });
 
 /* ---------- gift recipient flow ---------- */
-async function submitGift(fail, v) {
+async function submitGift(fail, v, finalize = true) {
   if (!state.name.trim()) return fail('Add the name for your bottle (step 1).');
   if (count() > live.maxStickers) return fail(`Too many stickers (max ${live.maxStickers}).`);
-  if (!v('#cName') || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('#cEmail'))) return fail('Add your name and valid email for order updates.');
-  if (!GIFT_HAND && (!v('#aStreet') || !v('#aCity') || v('#aState').length !== 2 || !v('#aZip'))) return fail('Add the address to send your bottle to (2-letter state).');
+  if (finalize && (!v('#cName') || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('#cEmail')))) return fail('Add your name and valid email for order updates.');
+  if (finalize && !GIFT_HAND && (!v('#aStreet') || !v('#aCity') || v('#aState').length !== 2 || !v('#aZip'))) return fail('Add the address to send your bottle to (2-letter state).');
   const gift = { token: GIFT_TOKEN, bottleName: state.name.trim(), recipientName: v('#cName'), email: v('#cEmail'), phone: v('#cPhone'), notes: v('#notes'),
-    address: GIFT_HAND ? 'Hand-delivered' : `${v('#aStreet')}, ${v('#aCity')}, ${v('#aState').toUpperCase()} ${v('#aZip')}`, overflowCount: layout.overflow.length, design: JSON.parse(JSON.stringify(state)), hp: '' };
-  submitting = true; const btn = $('#submitBtn'); btn.disabled = true; btn.textContent = 'Sending…';
+    address: GIFT_HAND ? 'Hand-delivered' : `${v('#aStreet')}, ${v('#aCity')}, ${v('#aState').toUpperCase()} ${v('#aZip')}`, overflowCount: layout.overflow.length, design: JSON.parse(JSON.stringify(state)), hp: '', finalize,
+    street: v('#aStreet'), city: v('#aCity'), st: v('#aState'), zip: v('#aZip') };
+  submitting = true; const btn = finalize ? $('#submitBtn') : $('#draftBtn'), was = btn.textContent; btn.disabled = true; btn.textContent = finalize ? 'Sending…' : 'Saving…'; $('#draftMsg').hidden = true;
   let result;
   try {
     if (CFG.orderEndpoint) result = await post({ action: 'redeem', gift });
     else {
       const all = demoOrders(), row = all.find((o) => o.giftToken === GIFT_TOKEN);
-      if (!row || row.giftState !== 'Awaiting recipient') throw Object.assign(new Error('This gift has already been set up.'), { server: true });
-      Object.assign(row, { bottleName: gift.bottleName, year: gift.design.year, address: gift.address, stickerCount: count(), overflowCount: gift.overflowCount, stickerSummary: describeDesign(gift.design), design: gift.design, giftState: 'Designed', recipientName: gift.recipientName, recipientEmail: gift.email });
+      if (!row || !['Awaiting recipient', 'Draft'].includes(row.giftState)) throw Object.assign(new Error('This gift has already been set up.'), { server: true });
+      Object.assign(row, { bottleName: gift.bottleName, year: gift.design.year, address: gift.address, stickerCount: count(), overflowCount: gift.overflowCount, stickerSummary: describeDesign(gift.design), design: gift.design, giftState: finalize ? 'Designed' : 'Draft', recipientName: gift.recipientName, recipientEmail: gift.email });
       saveDemo(all); result = { ok: true, summary: describeDesign(gift.design) };
     }
-  } catch (x) { submitting = false; updateSubmit(); return fail(x.server ? x.message : NOT_SENT); }
-  submitting = false; updateSubmit();
+  } catch (x) { submitting = false; btn.textContent = was; updateSubmit(); $('#draftBtn').disabled = false; return fail(x.server ? x.message : NOT_SENT); }
+  submitting = false; updateSubmit(); btn.textContent = was; $('#draftBtn').disabled = false;
+  if (!finalize) { const m = $('#draftMsg'); m.textContent = 'Saved. Come back to this same link any time to keep editing, then tap Finalize.'; m.hidden = false; m.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
   $('#giftDoneText').textContent = GIFT_HAND ? `Thank you, ${gift.recipientName.split(' ')[0]}! ${giftGiver || 'Your friend'} will hand-deliver your bottle once it's made.` : `Thank you, ${gift.recipientName.split(' ')[0]}! ${giftGiver || 'Your friend'} will be so happy. Your bottle is now on its way to being made. You'll get an email when it ships.`;
   $('#giftSummary').textContent = result.summary || '';
   $('#giftDone').hidden = false;
   try { localStorage.removeItem('bottle_state'); } catch (e) {}
 }
+$('#draftBtn').onclick = () => { if (submitting) return; const err = $('#err'); err.hidden = true; const fail = (m) => { err.textContent = m; err.hidden = false; err.scrollIntoView({ block: 'center', behavior: 'smooth' }); }; submitGift(fail, (id) => $(id).value.trim(), false); };
 $('#giftDoneClose').onclick = () => ($('#giftDone').hidden = true);
 let giftGiver = '';
 async function getGift() {
   if (CFG.orderEndpoint) { try { return await (await fetch(`${CFG.orderEndpoint}?action=gift&token=${encodeURIComponent(GIFT_TOKEN)}`)).json(); } catch (e) { return { ok: false, error: "Couldn't load your gift just now. Please refresh in a moment." }; } }
   const row = demoOrders().find((o) => o.giftToken === GIFT_TOKEN);
   if (!row) return { ok: false, error: "This gift link isn't valid. Ask the person who sent it for a new one." };
-  if (row.giftState !== 'Awaiting recipient') return { ok: false, redeemed: true, error: 'This gift has already been set up — your design is in!' };
-  return { ok: true, giver: String(row.giver || 'A friend').split(/\s+/)[0], message: row.giftMessage || '', maxStickers: live.maxStickers };
+  if (!['Awaiting recipient', 'Draft'].includes(row.giftState)) return { ok: false, redeemed: true, error: 'This gift has already been set up — your design is in!' };
+  return { ok: true, giver: String(row.giver || 'A friend').split(/\s+/)[0], message: row.giftMessage || '', maxStickers: live.maxStickers, draft: row.giftState === 'Draft' ? { design: row.design, recipientName: row.recipientName, email: row.recipientEmail, phone: '', notes: '', address: row.address } : null };
 }
 function confetti() {
   const c = $('#uwConf'); const cols = ['#9e2a54', '#f2d27a', '#7fb7a4', '#efe9df', '#e07a5f'];
@@ -500,6 +503,17 @@ async function initGift() {
     $('#giftTitle').textContent = info.redeemed ? 'This gift is all set' : "This gift link can't be used";
     $('#giftMsg').textContent = info.error; bar.querySelector('.sub').hidden = true;
     document.querySelector('main.layout').style.display = 'none'; return;
+  }
+  $('#draftBtn').hidden = false; $('#draftNote').hidden = false;
+  if (info.draft && info.draft.design) {
+    const d = typeof info.draft.design === 'string' ? JSON.parse(info.draft.design) : info.draft.design;
+    loadDesign(upgrade(d)); autoName = state.name;
+    const set = (id, val) => { if ($(id) && val) $(id).value = val; };
+    set('#cName', info.draft.recipientName); set('#cEmail', info.draft.email); set('#cPhone', info.draft.phone); set('#notes', info.draft.notes);
+    const a = String(info.draft.address || '').match(/^(.*),\s*([^,]+),\s*([A-Za-z]{2})\s+(\d{5}(?:-\d{4})?)$/);
+    if (a) { set('#aStreet', a[1]); set('#aCity', a[2]); set('#aState', a[3]); set('#aZip', a[4]); }
+    renderBill(); updateMeter();
+    $('#draftMsg').textContent = 'Your saved draft is loaded. Keep editing, then tap Finalize when it looks right.'; $('#draftMsg').hidden = false;
   }
   giftGiver = info.giver; live.maxStickers = info.maxStickers || live.maxStickers; updateMeter();
   $('#giftTitle').textContent = `${info.giver} sent you a gift`;

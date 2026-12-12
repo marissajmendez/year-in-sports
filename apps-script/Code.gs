@@ -368,14 +368,18 @@ function findGiftRow_(token) {
 function giftInfo_(token) {
   var f = findGiftRow_(token);
   if (!f || f.row[2] === 'Cancelled') return { ok: false, error: "This gift link isn't valid. Ask the person who sent it for a new one." };
-  if (f.row[28] !== 'Awaiting recipient') return { ok: false, redeemed: true, error: 'This gift has already been set up — your design is in! If you need a change, reply to the email from the person who sent it.' };
-  return { ok: true, giver: firstName_(f.row[6]), message: String(f.row[29] || ''), hand: f.row[9] === HAND, maxStickers: getSettings_().maxStickers };   // never prices, emails or addresses
+  if (f.row[28] !== 'Awaiting recipient' && f.row[28] !== 'Draft') return { ok: false, redeemed: true, error: 'This gift has already been set up — your design is in! If you need a change, reply to the email from the person who sent it.' };
+  var out = { ok: true, giver: firstName_(f.row[6]), message: String(f.row[29] || ''), hand: f.row[9] === HAND, maxStickers: getSettings_().maxStickers };
+  if (f.row[28] === 'Draft') out.draft = { design: String(f.row[23] || ''), recipientName: String(f.row[30] || ''), email: String(f.row[31] || ''), phone: String(f.row[32] || ''), notes: String(f.row[18] || ''), address: String(f.row[10] || '') };
+  return out;   // never prices, emails or addresses of the giver   // never prices, emails or addresses
 }
 function redeemGift_(o) {
   if (o.hp) return { ok: false, error: 'Invalid submission' };
   var settings = getSettings_();
+  var fin = o.finalize !== false;   // false = "Save for later": keep the draft, send nothing
   var email = clean_(o.email, 120).toLowerCase(), name = clean_(o.recipientName, 80), bottleName = clean_(o.bottleName, 28);
-  if (!name || !/^[^@\s']+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: 'Please add your name and a valid email.' };
+  if (fin && (!name || !/^[^@\s']+@[^@\s]+\.[^@\s]+$/.test(email))) return { ok: false, error: 'Please add your name and a valid email.' };
+  if (!fin && email && !/^[^@\s']+@[^@\s]+\.[^@\s]+$/.test(email)) email = '';
   if (!bottleName) return { ok: false, error: 'Please add the name for your bottle.' };
   var address = clean_(o.address, 250);
   var design = o.design || {}, count = countStickers_(design);
@@ -388,17 +392,18 @@ function redeemGift_(o) {
   try {
     var f = findGiftRow_(o.token);                                   // re-checked inside the lock so a link can only be used once
     if (!f || f.row[2] === 'Cancelled') return { ok: false, error: "This gift link isn't valid." };
-    if (f.row[28] !== 'Awaiting recipient') return { ok: false, redeemed: true, error: 'This gift has already been set up.' };
+    if (f.row[28] !== 'Awaiting recipient' && f.row[28] !== 'Draft') return { ok: false, redeemed: true, error: 'This gift has already been set up.' };
     var r = f.index, sh = f.sh;
     hand = f.row[9] === HAND;
-    if (hand) address = 'Hand-delivered by ' + firstName_(f.row[6]); else if (address.length < 10) return { ok: false, error: 'Please add your full shipping address.' };
+    if (hand) address = 'Hand-delivered by ' + firstName_(f.row[6]); else if (fin && address.length < 10) return { ok: false, error: 'Please add your full shipping address.' };
     sh.getRange(r, 5).setValue(bottleName); sh.getRange(r, 6).setValue(clean_(design.year, 4)); sh.getRange(r, 11).setValue(address);
     sh.getRange(r, 19).setValue(clean_(o.notes, 500)); sh.getRange(r, 20).setValue(count); sh.getRange(r, 21).setValue(clean_(o.overflowCount, 3));
     sh.getRange(r, 23).setValue(describe_(design)); sh.getRange(r, 24).setValue(JSON.stringify(design).slice(0, 45000));
-    sh.getRange(r, 29).setValue('Designed'); sh.getRange(r, 30).setValue(f.row[29]);
+    sh.getRange(r, 29).setValue(fin ? 'Designed' : 'Draft'); sh.getRange(r, 30).setValue(f.row[29]);
     sh.getRange(r, 31).setValue(name); sh.getRange(r, 32).setValue(email); sh.getRange(r, 33).setValue(clean_(o.phone, 30));
     giver = f.row[6]; giverEmail = f.row[7]; cartId = f.row[24]; orderId = f.row[0]; giftMsg = f.row[29];
   } finally { lock.releaseLock(); }
+  if (!fin) return { ok: true, draft: true, orderId: orderId };
   var summary = describe_(design), gFirst = firstName_(name), giverFirst = firstName_(giver);
   var bottleLines = bullets_(summary.split('\n').map(nice_).join('\n'));
   try {

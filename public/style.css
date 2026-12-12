@@ -194,7 +194,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 
 .giftbar h1{font-family:Fraunces,Georgia,serif;margin:.2em 0}
 body.gift-mode .top .price,body.gift-mode #intro,body.gift-mode .codebox,body.gift-mode #codeMsg,body.gift-mode #bill,body.gift-mode #shipRows,body.gift-mode #eta,
 body.gift-mode #cartBox,body.gift-mode #payMethod,body.gift-mode #payMethod ~ *,body.gift-mode label:has(#payMethod),body.gift-mode .policy,body.gift-mode .agree,
-body.gift-mode .steps-note,body.gift-mode #refBanner,body.gift-mode #closedBanner{display:none!important}
+body.gift-mode #stepsNote,body.gift-mode #refBanner,body.gift-mode #closedBanner{display:none!important}
 body.gift-mode #addrWrap{display:block!important}
 body.gift-mode .card.order h2 i{display:none}
 /* unwrap animation */
@@ -376,3 +376,5 @@ body.gift-mode #perk{display:none!important}
 .gform .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media(max-width:520px){.gform .grid2{grid-template-columns:1fr}}
 .gform .radios{margin:2px 0 0}
+
+.ok{color:#2f6b4f;font:600 14px 'Inter';margin:10px 0 0;text-align:center}
