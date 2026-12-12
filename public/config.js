@@ -20,7 +20,7 @@ window.BOTTLE_CONFIG = {
     paypal: "",
     cashapp: ""
   },
-  orderEndpoint: "https://script.google.com/macros/s/AKfycbysVZDTLnddPNJQexz7ViHTXqiijDHoYwPNnIaKfk2q3Gyod9D24O3pefEvkb779NVpXQ/exec",                        // paste your Apps Script web-app URL (see SETUP.md)
+  orderEndpoint: "https://script.google.com/macros/s/AKfycbxt03VbYvDZdhEBsbEQsIPtBvaDiIPF8PmscV1au3vnu1-rTfTTUCju-bt8Fkr13e2G/exec",                        // paste your Apps Script web-app URL (see SETUP.md)
 
   // Turnaround shown before checkout
   productionBusinessDays: 10,
