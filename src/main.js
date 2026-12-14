@@ -1,4 +1,4 @@
-import { buildItems, stickerCount, layoutBottle, renderBand, ensureFonts, setHeroImage, seamShift, heroShift, tone, SKINS, PALETTES, DEFAULT_PALETTE } from './stickers.js';
+import { arrangeList, orderLabel, buildItems, stickerCount, layoutBottle, renderBand, ensureFonts, setHeroImage, seamShift, heroShift, tone, SKINS, PALETTES, DEFAULT_PALETTE } from './stickers.js';
 import { createBottle } from './bottle.js';
 
 const CFG = Object.assign({ price: 100, shipping: [], pay: {}, orderEndpoint: '', maxStickers: 14, demoCodes: {}, productionBusinessDays: 10, shippingDays: '', reserve: { on: false } }, window.BOTTLE_CONFIG || {});
@@ -30,7 +30,7 @@ const fresh = () => ({
   stats: STAT_DEFS.map((s) => ({ ...s })), customStats: [],
   races: [{ dist: '13.1', place: 'Houston' }, { dist: '26.2', place: 'Boston' }, { dist: '13.1', place: 'Austin' }],
   pills: PILLS.map((t, i) => ({ text: t, on: i < 2 })), customBadges: ['Run with Joy', "Gilbert's Gazelles"],
-  palette: DEFAULT_PALETTE,
+  palette: DEFAULT_PALETTE, order: [],
   activities: ACTIVITIES.map(([text, icon]) => ({ text, icon, on: SAMPLE_ON.has(text) })), milestones: MILESTONES.map(([text, icon]) => ({ text, icon, on: SAMPLE_ON.has(text) })),
 });
 const upgrade = (d) => {
@@ -86,6 +86,7 @@ function redraw() {
   requestAnimationFrame(() => {
     queued = false;
     layout = layoutBottle(buildItems(state));
+    arrangeRows();
     renderBand(texCanvas, layout, 220);
     drawFlat();
     bottle && bottle.refresh();
@@ -133,6 +134,18 @@ function customStatRows() {
     x.onclick = () => { state.customStats.splice(i, 1); customStatRows(); redraw(); };
     wrap.appendChild(r);
   });
+}
+function arrangeRows() {
+  const wrap = $('#arrangeRows'), box = $('#arrangeBox'); if (!wrap) return;
+  const list = arrangeList(state); box.hidden = list.length < 2; wrap.innerHTML = '';
+  const move = (i, d) => { const keys = list.map((x) => x.key), j = i + d; if (j < 0 || j >= keys.length) return; [keys[i], keys[j]] = [keys[j], keys[i]]; state.order = keys; redraw(); };
+  list.forEach((it, i) => {
+    const r = document.createElement('div'); r.className = 'crow arow';
+    r.innerHTML = `<span class="al">${esc(orderLabel(it))}</span><button type="button" class="x" aria-label="Move up"${i === 0 ? ' disabled' : ''}>▲</button><button type="button" class="x" aria-label="Move down"${i === list.length - 1 ? ' disabled' : ''}>▼</button>`;
+    const [up, dn] = r.querySelectorAll('button'); up.onclick = () => move(i, -1); dn.onclick = () => move(i, 1);
+    wrap.appendChild(r);
+  });
+  $('#resetOrder').hidden = !(state.order && state.order.length);
 }
 function raceRows() {
   const wrap = $('#raceRows'); wrap.innerHTML = '';
@@ -205,8 +218,9 @@ function clubRows() {
 const badgeRows = () => clubRows();
 const addRow = (arr, item, build, sel) => { arr.push(item); build(); const last = $(sel).lastChild; last && last.querySelector('input').focus(); };
 $('#addStat').onclick = () => addRow(state.customStats, { label: '', value: '', unit: '' }, customStatRows, '#customStats');
+$('#resetOrder').onclick = () => { state.order = []; redraw(); };
 $('#addRace').onclick = () => addRow(state.races, { dist: '13.1', place: '' }, raceRows, '#raceRows');
-$('#clearStats').onclick = () => { if (!live.reserve.on) state.stats.forEach((s) => { s.value = ''; s.on = false; }); state.races = []; state.pills.forEach((p) => (p.on = false)); (state.activities || []).concat(state.milestones || []).forEach((p) => (p.on = false)); if (!live.reserve.on) state.customStats = []; state.customBadges = []; statRows(); customStatRows(); raceRows(); pillRows(); badgeRows(); redraw(); };
+$('#clearStats').onclick = () => { if (!live.reserve.on) state.stats.forEach((s) => { s.value = ''; s.on = false; }); state.races = []; state.pills.forEach((p) => (p.on = false)); (state.activities || []).concat(state.milestones || []).forEach((p) => (p.on = false)); if (!live.reserve.on) state.customStats = []; state.customBadges = []; state.order = []; statRows(); customStatRows(); raceRows(); pillRows(); badgeRows(); redraw(); };
 let autoName = '';   // "Your name" follows the bottle name until it's edited (a gift bottle can have a different name)
 $('#name').oninput = (e) => { state.name = e.target.value; const c = $('#cName'); if (!c.value.trim() || c.value === autoName) { c.value = autoName = e.target.value; } redraw(); renderBill(); };
 

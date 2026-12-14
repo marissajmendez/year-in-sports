@@ -378,3 +378,5 @@ body.gift-mode #perk{display:none!important}
 .gform .radios{margin:2px 0 0}
 
 .ok{color:#2f6b4f;font:600 14px 'Inter';margin:10px 0 0;text-align:center}
+
+.arow .al{flex:1;font:600 13px 'Inter';text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.arow .x:disabled{opacity:.25}

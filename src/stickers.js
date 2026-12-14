@@ -162,7 +162,33 @@ export function buildItems(state) {
   }
   const pal = PALETTES[state.palette] ? state.palette : DEFAULT_PALETTE;
   items.forEach((i) => (i.pal = pal));
+  // stable keys, so a chosen order survives edits elsewhere on the bottle
+  const seen = {};
+  items.forEach((it) => {
+    if (it.type === 'hero' || it.type === 'dots') return;
+    let k = it.type === 'race' ? 'race:' + it.place : (it.type === 'pill' || it.type === 'oval') ? 'pill:' + it.text : it.id;
+    seen[k] = (seen[k] || 0) + 1; if (seen[k] > 1) k += '#' + seen[k];
+    it.key = k;
+  });
+  if (state.order && state.order.length) {
+    const hero = items[0], dots = items.filter((i) => i.type === 'dots'), rest = items.filter((i) => i.type !== 'hero' && i.type !== 'dots');
+    const idx = (k) => { const i = state.order.indexOf(k); return i < 0 ? 1e6 : i; };
+    const sorted = interleave(rest).map((it, i) => [it, i]).sort((a, b) => idx(a[0].key) - idx(b[0].key) || a[1] - b[1]).map((x) => x[0]);
+    hero.custom = true;
+    return [hero, ...dots, ...sorted];
+  }
   return items;
+}
+/** Stickers (not the name plate or emoji circles) in the order they will be placed: the chosen order, or the default one. */
+export function arrangeList(state) {
+  const rest = buildItems(state).filter((i) => i.type !== 'hero' && i.type !== 'dots');
+  return state.order && state.order.length ? rest : interleave(rest);
+}
+export function orderLabel(it) {
+  if (it.type === 'stat') return `${it.label}: ${it.value}${it.unit ? ' ' + it.unit : ''}`;
+  if (it.type === 'seal') return `${it.label}: ${it.value}`;
+  if (it.type === 'race') return `${it.dist} · ${it.place}`;
+  return it.text || it.label || '';
 }
 
 /* ---------- drawing (centered on 0,0; units = 100/in) ---------- */
@@ -310,7 +336,7 @@ function pack(hero, rest, k) {
 export function layoutBottle(items) {
   const H = BOTTLE.bandH, C = BOTTLE.circ;
   const hero = items.find((i) => i.type === 'hero');
-  let rest = interleave(items.filter((i) => i.type !== 'hero'));
+  let rest = hero.custom ? items.filter((i) => i.type !== 'hero') : interleave(items.filter((i) => i.type !== 'hero'));
   const overflow = [];
   const area = rest.reduce((a, i) => a + i.w * i.h, 0) + hero.w * hero.h;
   const k = Math.min(4, Math.max(2, Math.ceil(area / (2.2 * (H - 0.4) * 0.62))));
