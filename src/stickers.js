@@ -140,7 +140,7 @@ export function buildItems(state) {
     }
   });
   (state.races || []).filter((r) => (r.place || '').trim()).forEach((r, i) => {
-    items.push({ id: 'race-' + i, type: 'race', w: 1.55, h: 1.4, dist: r.dist, place: r.place.trim().toUpperCase(), color: CYCLE[(ci++) % 3] });
+    items.push({ id: 'race-' + i, type: 'race', w: 1.55 * RACE_S, h: 1.4 * RACE_S, dist: r.dist, place: r.place.trim().toUpperCase(), color: CYCLE[(ci++) % 3] });
   });
   const pills = [
     ...(state.pills || []).filter((p) => p.on).map((p) => ({ t: p.text })),
@@ -192,11 +192,13 @@ export function orderLabel(it) {
 }
 
 /* ---------- drawing (centered on 0,0; units = 100/in) ---------- */
+const RACE_S = 0.8;   // race stickers print at 80% of the original arch size
 export function drawSticker(ctx, it) {
-  const W = it.w * U, H = it.h * U;
+  const sc = it.type === 'race' ? RACE_S : 1, W = (it.w / sc) * U, H = (it.h / sc) * U;
   const P = PALETTES[it.pal] || PALETTES[DEFAULT_PALETTE]; curInk = P.black;
   const col = P[it.color] || P.yellow;
   ctx.save();
+  if (sc !== 1) ctx.scale(sc, sc);
   if (it.type === 'hero') {
     if (HERO) {
       const S = HERO_SCALE, ox = -HERO_PX[0] * S / 2, oy = -HERO_PX[1] * S / 2, dw = HERO_PX[0] * S, dh = HERO_PX[1] * S;
