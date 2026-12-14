@@ -321,7 +321,7 @@ export function drawSticker(ctx, it) {
     it.dots.forEach((d, i) => {
       const cx = x0 + i * step;
       ctx.beginPath(); ctx.arc(cx, 0, R, 0, Math.PI * 2); const fillCol = P[d.color] || '#ffffff', n = parseInt(fillCol.slice(1), 16), lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
-      plate(ctx, fillCol, 12);
+      plate(ctx, fillCol, 7);
       lineIcon(ctx, d.icon, cx, 0, 46, lum < 0.4 ? '#ffffff' : P.black);
     });
   } else if (it.type === 'pill') {
