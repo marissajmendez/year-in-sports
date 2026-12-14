@@ -13,7 +13,7 @@ const niceDate = (v) => { if (!v) return ''; const d = /^[A-Z][a-z]{2} [A-Z][a-z
 const live = { reserve: Object.assign({ on: false, price: CFG.price, fullPrice: CFG.price, deadline: '', pricePoints: [], freeShipMin: 0, bonusMin: 0, bonusText: '' }, CFG.reserve || {}), price: CFG.price, listPrice: CFG.listPrice || 0, freeShipMin: CFG.freeShipMin || 0, shipPrice: (CFG.shipping.find((s) => s.id === 'ship') || { price: 8 }).price, open: true, closedMessage: '', maxStickers: CFG.maxStickers };
 let applied = null; // { code, percent }
 
-const DIST = ['5K', '10K', '10 MI', '13.1', '26.2', '50K', '50 MI', '100 MI', 'TRI', 'RIDE'];
+const DIST = ['5K', '10K', '12K', '10 MI', '13.1', '26.2', '50K', '50 MI', '100 MI', 'TRI', 'RIDE', 'TRAIL'];
 const STAT_DEFS = [
   { key: 'distance', label: 'Total distance', unit: 'mi', value: '1678', on: true },
   { key: 'time', label: 'Total time', unit: 'hrs', value: '244', on: true },
