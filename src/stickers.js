@@ -336,7 +336,7 @@ function pack(hero, rest, k) {
 }
 
 export const posKey = (it) => it.key || (it.type === 'hero' ? 'hero' : it.type === 'dots' ? 'dots' : it.id);
-export function layoutBottle(items, pos) {
+export function layoutBottle(items, pos, split) {
   const H = BOTTLE.bandH, C = BOTTLE.circ;
   const hero = items.find((i) => i.type === 'hero');
   let rest = hero.custom ? items.filter((i) => i.type !== 'hero') : interleave(items.filter((i) => i.type !== 'hero'));
@@ -363,6 +363,14 @@ export function layoutBottle(items, pos) {
       y += h + res.gap * scale;
     });
   });
+  if (split) {   // preview only: each emoji circle becomes its own sticker so it can be moved alone (the gang sheet keeps them in rows)
+    for (let i = placements.length - 1; i >= 0; i--) {
+      const p = placements[i]; if (p.item.type !== 'dots') continue;
+      const n = p.item.dots.length, step = 0.94 * p.scale;
+      const parts = p.item.dots.map((d, j) => ({ ...p, item: { ...p.item, id: p.item.id + '.' + j, key: 'dot:' + d.icon + ':' + p.item.id + '.' + j, w: 0.94, h: 0.9, dots: [d] }, x: p.x + (j - (n - 1) / 2) * step }));
+      placements.splice(i, 1, ...parts);
+    }
+  }
   const hp = placements.find((p) => p.item.type === 'hero');
   const shift = hp ? 0.12 - (hp.x - (hp.item.w * hp.scale) / 2) : undefined;   // fixed before any hand-placement, so moving the name plate never shifts the rest
   if (pos) placements.forEach((p) => { const o = pos[posKey(p.item)]; if (o) { p.x = o.x; p.y = o.y; } });

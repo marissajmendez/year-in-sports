@@ -113,7 +113,7 @@ function redraw() {
   if (queued) return; queued = true;
   requestAnimationFrame(() => {
     queued = false;
-    layout = layoutBottle(buildItems(state), state.pos);
+    layout = layoutBottle(buildItems(state), state.pos, true);
     arrangeRows();
     renderBand(texCanvas, layout, 220);
     drawFlat();
@@ -453,7 +453,7 @@ $('#orderForm').addEventListener('submit', async (e) => {
   if (state.name.trim()) list.push({ bottleName: state.name.trim(), design: forOrder(state) });
   list.forEach((b) => (b.overflowCount = layoutBottle(buildItems(b.design)).overflow.length));
   // a small picture of each design, emailed back to the customer as a keepsake
-  const previews = list.map((b) => { try { const lay = layoutBottle(buildItems(b.design), b.design.pos), c = document.createElement('canvas'); renderBand(c, lay, 80, { shift: heroShift(lay), bg: '#ffffff', wrap: false }); return c.toDataURL('image/jpeg', 0.82); } catch (e) { return ''; } });
+  const previews = list.map((b) => { try { const lay = layoutBottle(buildItems(b.design), b.design.pos, true), c = document.createElement('canvas'); renderBand(c, lay, 80, { shift: heroShift(lay), bg: '#ffffff', wrap: false }); return c.toDataURL('image/jpeg', 0.82); } catch (e) { return ''; } });
   const payload = {
     previews, bottles: list, gifts: nGift, giftFriends: cart.giftInfo.slice(0, nGift).map((g) => ({ name: String(g.name || '').trim(), contact: String(g.contact || '').trim(), delivery: g.delivery === 'hand' ? 'hand' : 'ship' })), giftMessage: nGift && !live.reserve.on ? v('#giftMessage') : '',  customerName: v('#cName'), email: v('#cEmail'), phone: v('#cPhone'),
     shippingId: sh, address: sh === 'pickup' || live.reserve.on ? '' : `${v('#aStreet')}, ${v('#aCity')}, ${v('#aState').toUpperCase()} ${v('#aZip')}`,
@@ -691,7 +691,7 @@ async function loadLive() {
 
 (async () => {
   await Promise.all([loadLive(), ensureFonts(), setHeroImage(CFG.heroArt)]);
-  layout = layoutBottle(buildItems(state), state.pos);
+  layout = layoutBottle(buildItems(state), state.pos, true);
   renderBand(texCanvas, layout, 220);
   drawFlat();
   bottle = createBottle($('#stage'), texCanvas);
