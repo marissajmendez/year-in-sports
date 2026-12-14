@@ -70,6 +70,37 @@ const count = () => (layout ? layout.placements.filter((p) => p.item.type !== 'd
 function drawFlat() {
   renderBand(flat, layout, 170, { shift: heroShift(layout), wrap: false });   // the dashed line lands in white space, not on a sticker
 }
+// Drag a sticker in the flat view onto another to move it there (the order runs down each column, then on to the next).
+(() => {
+  const C = flat; let drag = null;
+  const pos = (e) => { const r = C.getBoundingClientRect(), k = C.width / r.width; return [((e.clientX - r.left) * k) / 170, ((e.clientY - r.top) * k) / 170]; };
+  const at = (x, y, skip) => {
+    const sh = heroShift(layout), W = layout.width; let best = null, bd = 1e9;
+    layout.placements.forEach((p) => {
+      if (p.item.type === 'hero' || p.item.type === 'dots' || p === skip) return;
+      const px = (((p.x + sh) % W) + W) % W, dx = Math.abs(x - px), dy = Math.abs(y - p.y);
+      if (dx <= (p.item.w * p.scale) / 2 && dy <= (p.item.h * p.scale) / 2 && dx + dy < bd) { best = p; bd = dx + dy; }
+    });
+    return best;
+  };
+  const ring = (p, col) => { const ctx = C.getContext('2d'), sh = heroShift(layout), W = layout.width, x = (((p.x + sh) % W) + W) % W; ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.setLineDash([10, 6]); const w = p.item.w * p.scale * 170, h = p.item.h * p.scale * 170; ctx.strokeRect(x * 170 - w / 2 - 4, p.y * 170 - h / 2 - 4, w + 8, h + 8); ctx.restore(); };
+  C.style.touchAction = 'pan-y';
+  C.addEventListener('pointerdown', (e) => { if (!layout) return; const [x, y] = pos(e), p = at(x, y); if (!p) return; drag = { p, tgt: null }; C.setPointerCapture(e.pointerId); C.style.cursor = 'grabbing'; e.preventDefault(); });
+  C.addEventListener('pointermove', (e) => {
+    if (!layout) return; const [x, y] = pos(e);
+    if (!drag) { C.style.cursor = at(x, y) ? 'grab' : 'default'; return; }
+    drag.tgt = at(x, y, drag.p); drawFlat(); ring(drag.p, '#8B2B52'); if (drag.tgt) ring(drag.tgt, '#2a9d4a');
+  });
+  const end = () => {
+    if (!drag) return; const { p, tgt } = drag; drag = null; C.style.cursor = 'default';
+    if (tgt) {
+      const keys = arrangeList(state).map((it) => it.key), a = keys.indexOf(p.item.key), b = keys.indexOf(tgt.item.key);
+      if (a > -1 && b > -1) { keys.splice(b, 0, keys.splice(a, 1)[0]); state.order = keys; }
+    }
+    redraw();
+  };
+  C.addEventListener('pointerup', end); C.addEventListener('pointercancel', end);
+})();
 // Flat view is static; a soft window drifts across it in step with the bottle's spin.
 (() => {
   const l1 = $('#lens1'), l2 = $('#lens2');
