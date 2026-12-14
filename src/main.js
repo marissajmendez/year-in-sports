@@ -1,4 +1,4 @@
-import { arrangeList, orderLabel, buildItems, stickerCount, layoutBottle, renderBand, ensureFonts, setHeroImage, seamShift, heroShift, tone, SKINS, PALETTES, DEFAULT_PALETTE } from './stickers.js';
+import { posKey, arrangeList, orderLabel, buildItems, stickerCount, layoutBottle, renderBand, ensureFonts, setHeroImage, seamShift, heroShift, tone, SKINS, PALETTES, DEFAULT_PALETTE } from './stickers.js';
 import { createBottle } from './bottle.js';
 
 const CFG = Object.assign({ price: 100, shipping: [], pay: {}, orderEndpoint: '', maxStickers: 14, demoCodes: {}, productionBusinessDays: 10, shippingDays: '', reserve: { on: false } }, window.BOTTLE_CONFIG || {});
@@ -77,7 +77,6 @@ function drawFlat() {
   const at = (x, y) => {
     const sh = heroShift(layout), W = layout.width; let best = null, bd = 1e9;
     layout.placements.forEach((p) => {
-      if (p.item.type === 'hero' || p.item.type === 'dots') return;
       const px = (((p.x + sh) % W) + W) % W, dx = Math.abs(x - px), dy = Math.abs(y - p.y);
       if (dx <= (p.item.w * p.scale) / 2 && dy <= (p.item.h * p.scale) / 2 && dx + dy < bd) { best = p; bd = dx + dy; }
     });
@@ -94,7 +93,7 @@ function drawFlat() {
   });
   const end = () => {
     if (!drag) return; const { p } = drag; drag = null; C.style.cursor = 'default';
-    state.pos = { ...(state.pos || {}), [p.item.key]: { x: +p.x.toFixed(3), y: +p.y.toFixed(3) } };
+    state.pos = { ...(state.pos || {}), [posKey(p.item)]: { x: +p.x.toFixed(3), y: +p.y.toFixed(3) } };
     redraw();
   };
   C.addEventListener('pointerup', end); C.addEventListener('pointercancel', end);

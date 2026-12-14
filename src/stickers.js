@@ -333,6 +333,7 @@ function pack(hero, rest, k) {
   return { cols, maxH, colW, gap };
 }
 
+export const posKey = (it) => it.key || (it.type === 'hero' ? 'hero' : it.type === 'dots' ? 'dots' : it.id);
 export function layoutBottle(items, pos) {
   const H = BOTTLE.bandH, C = BOTTLE.circ;
   const hero = items.find((i) => i.type === 'hero');
@@ -360,8 +361,10 @@ export function layoutBottle(items, pos) {
       y += h + res.gap * scale;
     });
   });
-  if (pos) placements.forEach((p) => { const o = p.item.key && pos[p.item.key]; if (o) { p.x = o.x; p.y = o.y; } });
-  return { placements, overflow, scale, width: C, height: H };
+  const hp = placements.find((p) => p.item.type === 'hero');
+  const shift = hp ? 0.12 - (hp.x - (hp.item.w * hp.scale) / 2) : undefined;   // fixed before any hand-placement, so moving the name plate never shifts the rest
+  if (pos) placements.forEach((p) => { const o = pos[posKey(p.item)]; if (o) { p.x = o.x; p.y = o.y; } });
+  return { placements, overflow, scale, width: C, height: H, shift };
 }
 
 /* ---------- rendering ---------- */
@@ -390,6 +393,7 @@ export function tone(icon, skin) {
 }
 export const SKINS = [['', 'Default'], ['\u{1F3FB}', 'Light'], ['\u{1F3FC}', 'Medium-light'], ['\u{1F3FD}', 'Medium'], ['\u{1F3FE}', 'Medium-dark'], ['\u{1F3FF}', 'Dark']];
 export function heroShift(layout, margin = 0.12) {
+  if (layout.shift !== undefined && margin === 0.12) return layout.shift;
   const h = layout.placements.find((p) => p.item.type === 'hero');
   if (!h) return seamShift(layout);
   return margin - (h.x - (h.item.w * h.scale) / 2);
