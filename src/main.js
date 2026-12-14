@@ -24,17 +24,19 @@ const ACTIVITIES = [['Running', '🏃'], ['Biking', '🚴'], ['Yoga', '🧘'], [
 const MILESTONES = [['Got engaged', '💎'], ['Got married', '💍'], ['Moved', '📦'], ['New job', '💼'], ['New dog', '🐶'], ['New baby', '👶'], ['Graduated', '🎓'], ['Bought a home', '🔑'], ['Launched a business', '✨']];
 const PILLS = ['Powered by kudos', 'Miles over excuses', 'Show up daily'];
 const YEAR = '2026';
+const FUN = [['Thumbs up', '👍'], ['Medal', '🏅'], ['Trophy', '🏆'], ['Star', '⭐'], ['On fire', '🔥'], ['Lightning', '⚡'], ['Kudos', '❤'], ['Crown', '👑'], ['Party', '🎉'], ['Rocket', '🚀']];
+const FUN_SET = new Set(FUN.map((x) => x[0]));
 const SAMPLE_ON = new Set(['Running', 'Biking', 'Yoga', 'Hiking', 'New job', 'Moved']);
 const fresh = () => ({
   v: 2, name: '', year: YEAR,
   stats: STAT_DEFS.map((s) => ({ ...s })), customStats: [],
   races: [{ dist: '13.1', place: 'Houston' }, { dist: '26.2', place: 'Boston' }, { dist: '13.1', place: 'Austin' }],
   pills: PILLS.map((t, i) => ({ text: t, on: i < 2 })), customBadges: ['Run with Joy', "Gilbert's Gazelles"],
-  palette: DEFAULT_PALETTE, order: [], pos: {},
-  activities: ACTIVITIES.map(([text, icon]) => ({ text, icon, on: SAMPLE_ON.has(text) })), milestones: MILESTONES.map(([text, icon]) => ({ text, icon, on: SAMPLE_ON.has(text) })),
+  palette: DEFAULT_PALETTE, order: [], pos: {}, colors: {},
+  activities: ACTIVITIES.map(([text, icon]) => ({ text, icon, on: SAMPLE_ON.has(text) })), milestones: MILESTONES.concat(FUN).map(([text, icon]) => ({ text, icon, on: SAMPLE_ON.has(text) })),
 });
 const upgrade = (d) => {
-  const f = fresh(); d.activities = d.activities || f.activities; d.milestones = d.milestones || f.milestones; d.year = YEAR;
+  const f = fresh(); d.activities = d.activities || f.activities; d.milestones = d.milestones || f.milestones; f.milestones.forEach((m) => { if (!d.milestones.some((o) => o.text === m.text)) d.milestones.push(m); }); d.colors = d.colors || {}; d.year = YEAR;
   d.stats = f.stats.map((x) => Object.assign({}, x, (d.stats.find((o) => o.key === x.key) || {})));                 // retired stats (PRs, kudos, longest run) drop out
   const old = d.pills || []; d.customBadges = d.customBadges || [];
   if (old.some((p) => /run with joy/i.test(p.text) && p.on) && !d.customBadges.some((t) => /run with joy/i.test(t))) d.customBadges.push('Run with Joy');
@@ -83,16 +85,21 @@ function drawFlat() {
     return best;
   };
   C.style.touchAction = 'pan-y';
-  C.addEventListener('pointerdown', (e) => { if (!layout) return; const [x, y] = pos(e), p = at(x, y); if (!p) return; drag = { p, sh: heroShift(layout), ox: x - ((((p.x + heroShift(layout)) % layout.width) + layout.width) % layout.width), oy: y - p.y }; C.setPointerCapture(e.pointerId); C.style.cursor = 'grabbing'; e.preventDefault(); });
+  C.addEventListener('pointerdown', (e) => { if (!layout) return; const [x, y] = pos(e), p = at(x, y); if (!p) return; drag = { p, moved: false, x0: e.clientX, y0: e.clientY, sh: heroShift(layout), ox: x - ((((p.x + heroShift(layout)) % layout.width) + layout.width) % layout.width), oy: y - p.y }; C.setPointerCapture(e.pointerId); C.style.cursor = 'grabbing'; e.preventDefault(); });
   C.addEventListener('pointermove', (e) => {
     if (!layout) return; const [x, y] = pos(e);
     if (!drag) { C.style.cursor = at(x, y) ? 'grab' : 'default'; return; }
+    if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 5) return; drag.moved = true;
     const W = layout.width, hh = (drag.p.item.h * drag.p.scale) / 2, ww = (drag.p.item.w * drag.p.scale) / 2;
     const dx = Math.min(W - ww, Math.max(ww, x - drag.ox)), dy = Math.min(layout.height - hh, Math.max(hh, y - drag.oy));
     drag.p.x = dx - drag.sh; drag.p.y = dy; drawFlat();
   });
   const end = () => {
-    if (!drag) return; const { p } = drag; drag = null; C.style.cursor = 'default';
+    if (!drag) return; const { p, moved } = drag; drag = null; C.style.cursor = 'default';
+    if (!moved) {   // a tap on a sticker changes its color
+      const k = p.item.key; if (k) { const cyc = ['red', 'yellow', 'blue'], now = (state.colors || {})[k] || (p.item.type === 'dots' ? p.item.dots[0].color : p.item.color); state.colors = { ...(state.colors || {}), [k]: cyc[(cyc.indexOf(now) + 1) % 3] }; redraw(); }
+      return;
+    }
     state.pos = { ...(state.pos || {}), [posKey(p.item)]: { x: +p.x.toFixed(3), y: +p.y.toFixed(3) } };
     redraw();
   };
@@ -113,7 +120,7 @@ function redraw() {
   if (queued) return; queued = true;
   requestAnimationFrame(() => {
     queued = false;
-    layout = layoutBottle(buildItems(state), state.pos, true);
+    layout = layoutBottle(buildItems(state), state.pos, true, state.colors);
     arrangeRows();
     renderBand(texCanvas, layout, 220);
     drawFlat();
@@ -173,7 +180,7 @@ function arrangeRows() {
     const [up, dn] = r.querySelectorAll('button'); up.onclick = () => move(i, -1); dn.onclick = () => move(i, 1);
     wrap.appendChild(r);
   });
-  $('#resetOrder').hidden = !((state.order && state.order.length) || (state.pos && Object.keys(state.pos).length));
+  $('#resetOrder').hidden = !((state.order && state.order.length) || (state.pos && Object.keys(state.pos).length) || (state.colors && Object.keys(state.colors).length));
 }
 function raceRows() {
   const wrap = $('#raceRows'); wrap.innerHTML = '';
@@ -217,8 +224,8 @@ function skinRows() {
     wrap.appendChild(b);
   });
 }
-const pillRows = () => { palRows(); chipRows('#pillRows', state.pills, (p) => p.text); skinRows(); chipRows('#actRows', state.activities, (p) => p.text); chipRows('#mileRows', state.milestones, (p) => p.text); clubRows(); };
-const SAYINGS = ['Gilbert\'s Gazelles', 'Run with Joy'];
+const pillRows = () => { palRows(); chipRows('#pillRows', state.pills, (p) => p.text); skinRows(); chipRows('#actRows', state.activities, (p) => p.text); chipRows('#mileRows', state.milestones.filter((p) => !FUN_SET.has(p.text)), (p) => p.text); chipRows('#funRows', state.milestones.filter((p) => FUN_SET.has(p.text)), (p) => p.icon + ' ' + p.text); clubRows(); };
+const SAYINGS = ['Gilbert\'s Gazelles', 'Run with Joy', 'Certified Strava Royalty', 'Social Butterfly', 'Kudos Machine', 'Local Legend'];
 const hasBadge = (name) => state.customBadges.some((t) => String(t).trim().toLowerCase() === name.toLowerCase());
 const addBadgeText = (t) => { t = t.trim(); if (!t || hasBadge(t)) return true; state.customBadges.push(t); if (itemCount() > live.maxStickers) { state.customBadges.pop(); flash(`The most that fit is ${live.maxStickers} stickers. Turn something else off first.`); return false; } return true; };
 function clubRows() {
@@ -246,7 +253,17 @@ function clubRows() {
 const badgeRows = () => clubRows();
 const addRow = (arr, item, build, sel) => { arr.push(item); build(); const last = $(sel).lastChild; last && last.querySelector('input').focus(); };
 $('#addStat').onclick = () => addRow(state.customStats, { label: '', value: '', unit: '' }, customStatRows, '#customStats');
-$('#resetOrder').onclick = () => { state.order = []; state.pos = {}; redraw(); };
+$('#recolor').onclick = () => {   // pick colors so stickers that sit close together don't share one
+  const W = layout.width, sh = heroShift(layout), cols = ['red', 'yellow', 'blue'], cnt = { red: 0, yellow: 0, blue: 0 }, got = {};
+  const P = layout.placements.filter((p) => p.item.key).map((p) => ({ k: p.item.key, x: (((p.x + sh) % W) + W) % W, y: p.y })).sort((a, b) => a.x - b.x || a.y - b.y);
+  P.forEach((a) => {
+    const score = { red: 0, yellow: 0, blue: 0 };
+    P.forEach((b) => { const c = got[b.k]; if (!c || b === a) return; const d = Math.hypot(a.x - b.x, a.y - b.y); if (d < 2.3) score[c] += (2.4 - d) * (2.4 - d); });
+    const best = cols.slice().sort((x, y) => score[x] - score[y] || cnt[x] - cnt[y])[0]; got[a.k] = best; cnt[best]++;
+  });
+  state.colors = got; redraw();
+};
+$('#resetOrder').onclick = () => { state.order = []; state.pos = {}; state.colors = {}; redraw(); };
 $('#addRace').onclick = () => addRow(state.races, { dist: '13.1', place: '' }, raceRows, '#raceRows');
 $('#clearStats').onclick = () => { if (!live.reserve.on) state.stats.forEach((s) => { s.value = ''; s.on = false; }); state.races = []; state.pills.forEach((p) => (p.on = false)); (state.activities || []).concat(state.milestones || []).forEach((p) => (p.on = false)); if (!live.reserve.on) state.customStats = []; state.customBadges = []; state.order = []; state.pos = {}; statRows(); customStatRows(); raceRows(); pillRows(); badgeRows(); redraw(); };
 let autoName = '';   // "Your name" follows the bottle name until it's edited (a gift bottle can have a different name)
@@ -453,7 +470,7 @@ $('#orderForm').addEventListener('submit', async (e) => {
   if (state.name.trim()) list.push({ bottleName: state.name.trim(), design: forOrder(state) });
   list.forEach((b) => (b.overflowCount = layoutBottle(buildItems(b.design)).overflow.length));
   // a small picture of each design, emailed back to the customer as a keepsake
-  const previews = list.map((b) => { try { const lay = layoutBottle(buildItems(b.design), b.design.pos, true), c = document.createElement('canvas'); renderBand(c, lay, 80, { shift: heroShift(lay), bg: '#ffffff', wrap: false }); return c.toDataURL('image/jpeg', 0.82); } catch (e) { return ''; } });
+  const previews = list.map((b) => { try { const lay = layoutBottle(buildItems(b.design), b.design.pos, true, b.design.colors), c = document.createElement('canvas'); renderBand(c, lay, 80, { shift: heroShift(lay), bg: '#ffffff', wrap: false }); return c.toDataURL('image/jpeg', 0.82); } catch (e) { return ''; } });
   const payload = {
     previews, bottles: list, gifts: nGift, giftFriends: cart.giftInfo.slice(0, nGift).map((g) => ({ name: String(g.name || '').trim(), contact: String(g.contact || '').trim(), delivery: g.delivery === 'hand' ? 'hand' : 'ship' })), giftMessage: nGift && !live.reserve.on ? v('#giftMessage') : '',  customerName: v('#cName'), email: v('#cEmail'), phone: v('#cPhone'),
     shippingId: sh, address: sh === 'pickup' || live.reserve.on ? '' : `${v('#aStreet')}, ${v('#aCity')}, ${v('#aState').toUpperCase()} ${v('#aZip')}`,
@@ -691,7 +708,7 @@ async function loadLive() {
 
 (async () => {
   await Promise.all([loadLive(), ensureFonts(), setHeroImage(CFG.heroArt)]);
-  layout = layoutBottle(buildItems(state), state.pos, true);
+  layout = layoutBottle(buildItems(state), state.pos, true, state.colors);
   renderBand(texCanvas, layout, 220);
   drawFlat();
   bottle = createBottle($('#stage'), texCanvas);
