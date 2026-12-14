@@ -126,8 +126,8 @@ function rebuild() {
   const entries = [], bottles = [];
   orders.filter((o) => selected.has(o.orderId) && o.design).forEach((o) => {
     const lay = layoutBottle(buildItems(o.design)), mine = [];
-    lay.placements.forEach((p) => mine.push({ orderId: o.orderId, item: p.item, scale: p.scale }));
-    lay.overflow.forEach((it) => mine.push({ orderId: o.orderId, item: it, scale: 0.8 }));
+    lay.placements.forEach((p) => mine.push({ orderId: o.orderId, item: p.item, scale: 1 }));   // every sticker prints at full size, whatever the preview shrank to
+    lay.overflow.forEach((it) => mine.push({ orderId: o.orderId, item: it, scale: 1 }));
     bottles.push({ orderId: o.orderId, entries: mine }); entries.push(...mine);
   });
   const cap = Math.min(...entries.filter((e) => e.item.type === 'hero').map((e) => nameSize(e.item.name)));   // every name pill prints at the same size
