@@ -138,7 +138,7 @@ export function setHeroImage(art) {
 export const stickerCount = (items) => items.filter((i) => i.type !== 'dots').length;
 export function buildItems(state) {
   const items = [];
-  items.push({ id: 'hero', type: 'hero', w: 2.4, h: 2.62, name: (state.name || 'Your Name').trim(), year: String(state.year || ''), headline: state.headline || ['MY YEAR', 'IN SPORT'] });
+  items.push({ id: 'hero', type: 'hero', pill: true, w: 1.05, h: 3.3, name: (state.name || 'Your Name').trim(), year: String(state.year || ''), headline: state.headline || ['MY YEAR', 'IN SPORT'] });
   let ci = 0;
   const stats = [...state.stats.filter((s) => s.on && String(s.value).trim() !== ''),
     ...(state.customStats || []).filter((s) => s.label.trim() && String(s.value).trim() !== '').map((s, i) => ({ ...s, key: 'c' + i, kind: 'stat' }))];
@@ -210,7 +210,27 @@ export function drawSticker(ctx, it) {
   const col = P[it.color] || P.yellow;
   ctx.save();
   if (sc !== 1) ctx.scale(sc, sc);
-  if (it.type === 'hero') {
+  if (it.type === 'hero' && it.pill) {
+    // vertical pill: colored year + YEAR IN SPORT up the middle, full name in its own pill straddling the right edge
+    const k = it.h * U / 455, IN = "Inter,'Helvetica Neue',Arial,sans-serif";
+    ctx.scale(k, k);
+    rr(ctx, -54, -227.5, 67, 455, 33.5); plate(ctx, '#fff', 8);
+    rr(ctx, 2, -99, 56, 198, 28); ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.save(); ctx.translate(-20.5, 0); ctx.rotate(-Math.PI / 2);
+    const cols = [P.red, P.yellow, P.blue, P.red], yr = String(it.year || ''), tail = (yr ? ' ' : '') + 'YEAR IN SPORT';
+    const tf = `800 50px ${FONT}`, sp = 1.5;
+    const wy = [...yr].map((c) => measure(tf, c) + sp), wt = measure(tf, tail) + tail.length * sp, tot = wy.reduce((a, b) => a + b, 0) + wt;
+    let x = -tot / 2;
+    [...yr].forEach((c, i) => { text(ctx, c, x, 0, { size: 50, weight: 800, color: cols[i % 4], align: 'left', spacing: sp }); x += wy[i]; });
+    text(ctx, tail, x, 0, { size: 50, weight: 800, color: P.black, align: 'left', spacing: sp });
+    ctx.restore();
+    const full = (it.name || '').trim().toUpperCase();
+    rr(ctx, 6, -95, 48, 190, 24); plate(ctx, '#fff', 5);
+    let ns = 22; while (ns > 9 && measure(`800 ${ns}px ${IN}`, full) + full.length * 1 > 160) ns -= 0.5;
+    ctx.save(); ctx.translate(30, 0); ctx.rotate(-Math.PI / 2);
+    text(ctx, full, 0, 0, { size: ns, weight: 800, color: P.black, family: IN, spacing: 1 });
+    ctx.restore();
+  } else if (it.type === 'hero') {
     if (HERO) {
       const S = HERO_SCALE, ox = -HERO_PX[0] * S / 2, oy = -HERO_PX[1] * S / 2, dw = HERO_PX[0] * S, dh = HERO_PX[1] * S;
       ctx.drawImage(tinted(HERO.halo, '#fff'), ox, oy, dw, dh);
