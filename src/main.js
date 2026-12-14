@@ -30,7 +30,7 @@ const fresh = () => ({
   stats: STAT_DEFS.map((s) => ({ ...s })), customStats: [],
   races: [{ dist: '13.1', place: 'Houston' }, { dist: '26.2', place: 'Boston' }, { dist: '13.1', place: 'Austin' }],
   pills: PILLS.map((t, i) => ({ text: t, on: i < 2 })), customBadges: ['Run with Joy', "Gilbert's Gazelles"],
-  palette: DEFAULT_PALETTE, order: [],
+  palette: DEFAULT_PALETTE, order: [], pos: {},
   activities: ACTIVITIES.map(([text, icon]) => ({ text, icon, on: SAMPLE_ON.has(text) })), milestones: MILESTONES.map(([text, icon]) => ({ text, icon, on: SAMPLE_ON.has(text) })),
 });
 const upgrade = (d) => {
@@ -70,33 +70,31 @@ const count = () => (layout ? layout.placements.filter((p) => p.item.type !== 'd
 function drawFlat() {
   renderBand(flat, layout, 170, { shift: heroShift(layout), wrap: false });   // the dashed line lands in white space, not on a sticker
 }
-// Drag a sticker in the flat view onto another to move it there (the order runs down each column, then on to the next).
+// Drag a sticker anywhere in the flat view to place it by hand (saved as an offset on the sticker).
 (() => {
   const C = flat; let drag = null;
   const pos = (e) => { const r = C.getBoundingClientRect(), k = C.width / r.width; return [((e.clientX - r.left) * k) / 170, ((e.clientY - r.top) * k) / 170]; };
-  const at = (x, y, skip) => {
+  const at = (x, y) => {
     const sh = heroShift(layout), W = layout.width; let best = null, bd = 1e9;
     layout.placements.forEach((p) => {
-      if (p.item.type === 'hero' || p.item.type === 'dots' || p === skip) return;
+      if (p.item.type === 'hero' || p.item.type === 'dots') return;
       const px = (((p.x + sh) % W) + W) % W, dx = Math.abs(x - px), dy = Math.abs(y - p.y);
       if (dx <= (p.item.w * p.scale) / 2 && dy <= (p.item.h * p.scale) / 2 && dx + dy < bd) { best = p; bd = dx + dy; }
     });
     return best;
   };
-  const ring = (p, col) => { const ctx = C.getContext('2d'), sh = heroShift(layout), W = layout.width, x = (((p.x + sh) % W) + W) % W; ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.setLineDash([10, 6]); const w = p.item.w * p.scale * 170, h = p.item.h * p.scale * 170; ctx.strokeRect(x * 170 - w / 2 - 4, p.y * 170 - h / 2 - 4, w + 8, h + 8); ctx.restore(); };
   C.style.touchAction = 'pan-y';
-  C.addEventListener('pointerdown', (e) => { if (!layout) return; const [x, y] = pos(e), p = at(x, y); if (!p) return; drag = { p, tgt: null }; C.setPointerCapture(e.pointerId); C.style.cursor = 'grabbing'; e.preventDefault(); });
+  C.addEventListener('pointerdown', (e) => { if (!layout) return; const [x, y] = pos(e), p = at(x, y); if (!p) return; drag = { p, sh: heroShift(layout), ox: x - ((((p.x + heroShift(layout)) % layout.width) + layout.width) % layout.width), oy: y - p.y }; C.setPointerCapture(e.pointerId); C.style.cursor = 'grabbing'; e.preventDefault(); });
   C.addEventListener('pointermove', (e) => {
     if (!layout) return; const [x, y] = pos(e);
     if (!drag) { C.style.cursor = at(x, y) ? 'grab' : 'default'; return; }
-    drag.tgt = at(x, y, drag.p); drawFlat(); ring(drag.p, '#8B2B52'); if (drag.tgt) ring(drag.tgt, '#2a9d4a');
+    const W = layout.width, hh = (drag.p.item.h * drag.p.scale) / 2, ww = (drag.p.item.w * drag.p.scale) / 2;
+    const dx = Math.min(W - ww, Math.max(ww, x - drag.ox)), dy = Math.min(layout.height - hh, Math.max(hh, y - drag.oy));
+    drag.p.x = dx - drag.sh; drag.p.y = dy; drawFlat();
   });
   const end = () => {
-    if (!drag) return; const { p, tgt } = drag; drag = null; C.style.cursor = 'default';
-    if (tgt) {
-      const keys = arrangeList(state).map((it) => it.key), a = keys.indexOf(p.item.key), b = keys.indexOf(tgt.item.key);
-      if (a > -1 && b > -1) { keys.splice(b, 0, keys.splice(a, 1)[0]); state.order = keys; }
-    }
+    if (!drag) return; const { p } = drag; drag = null; C.style.cursor = 'default';
+    state.pos = { ...(state.pos || {}), [p.item.key]: { x: +p.x.toFixed(3), y: +p.y.toFixed(3) } };
     redraw();
   };
   C.addEventListener('pointerup', end); C.addEventListener('pointercancel', end);
@@ -116,7 +114,7 @@ function redraw() {
   if (queued) return; queued = true;
   requestAnimationFrame(() => {
     queued = false;
-    layout = layoutBottle(buildItems(state));
+    layout = layoutBottle(buildItems(state), state.pos);
     arrangeRows();
     renderBand(texCanvas, layout, 220);
     drawFlat();
@@ -176,7 +174,7 @@ function arrangeRows() {
     const [up, dn] = r.querySelectorAll('button'); up.onclick = () => move(i, -1); dn.onclick = () => move(i, 1);
     wrap.appendChild(r);
   });
-  $('#resetOrder').hidden = !(state.order && state.order.length);
+  $('#resetOrder').hidden = !((state.order && state.order.length) || (state.pos && Object.keys(state.pos).length));
 }
 function raceRows() {
   const wrap = $('#raceRows'); wrap.innerHTML = '';
@@ -249,9 +247,9 @@ function clubRows() {
 const badgeRows = () => clubRows();
 const addRow = (arr, item, build, sel) => { arr.push(item); build(); const last = $(sel).lastChild; last && last.querySelector('input').focus(); };
 $('#addStat').onclick = () => addRow(state.customStats, { label: '', value: '', unit: '' }, customStatRows, '#customStats');
-$('#resetOrder').onclick = () => { state.order = []; redraw(); };
+$('#resetOrder').onclick = () => { state.order = []; state.pos = {}; redraw(); };
 $('#addRace').onclick = () => addRow(state.races, { dist: '13.1', place: '' }, raceRows, '#raceRows');
-$('#clearStats').onclick = () => { if (!live.reserve.on) state.stats.forEach((s) => { s.value = ''; s.on = false; }); state.races = []; state.pills.forEach((p) => (p.on = false)); (state.activities || []).concat(state.milestones || []).forEach((p) => (p.on = false)); if (!live.reserve.on) state.customStats = []; state.customBadges = []; state.order = []; statRows(); customStatRows(); raceRows(); pillRows(); badgeRows(); redraw(); };
+$('#clearStats').onclick = () => { if (!live.reserve.on) state.stats.forEach((s) => { s.value = ''; s.on = false; }); state.races = []; state.pills.forEach((p) => (p.on = false)); (state.activities || []).concat(state.milestones || []).forEach((p) => (p.on = false)); if (!live.reserve.on) state.customStats = []; state.customBadges = []; state.order = []; state.pos = {}; statRows(); customStatRows(); raceRows(); pillRows(); badgeRows(); redraw(); };
 let autoName = '';   // "Your name" follows the bottle name until it's edited (a gift bottle can have a different name)
 $('#name').oninput = (e) => { state.name = e.target.value; const c = $('#cName'); if (!c.value.trim() || c.value === autoName) { c.value = autoName = e.target.value; } redraw(); renderBill(); };
 
@@ -456,7 +454,7 @@ $('#orderForm').addEventListener('submit', async (e) => {
   if (state.name.trim()) list.push({ bottleName: state.name.trim(), design: forOrder(state) });
   list.forEach((b) => (b.overflowCount = layoutBottle(buildItems(b.design)).overflow.length));
   // a small picture of each design, emailed back to the customer as a keepsake
-  const previews = list.map((b) => { try { const lay = layoutBottle(buildItems(b.design)), c = document.createElement('canvas'); renderBand(c, lay, 80, { shift: heroShift(lay), bg: '#ffffff', wrap: false }); return c.toDataURL('image/jpeg', 0.82); } catch (e) { return ''; } });
+  const previews = list.map((b) => { try { const lay = layoutBottle(buildItems(b.design), b.design.pos), c = document.createElement('canvas'); renderBand(c, lay, 80, { shift: heroShift(lay), bg: '#ffffff', wrap: false }); return c.toDataURL('image/jpeg', 0.82); } catch (e) { return ''; } });
   const payload = {
     previews, bottles: list, gifts: nGift, giftFriends: cart.giftInfo.slice(0, nGift).map((g) => ({ name: String(g.name || '').trim(), contact: String(g.contact || '').trim(), delivery: g.delivery === 'hand' ? 'hand' : 'ship' })), giftMessage: nGift && !live.reserve.on ? v('#giftMessage') : '',  customerName: v('#cName'), email: v('#cEmail'), phone: v('#cPhone'),
     shippingId: sh, address: sh === 'pickup' || live.reserve.on ? '' : `${v('#aStreet')}, ${v('#aCity')}, ${v('#aState').toUpperCase()} ${v('#aZip')}`,
@@ -694,7 +692,7 @@ async function loadLive() {
 
 (async () => {
   await Promise.all([loadLive(), ensureFonts(), setHeroImage(CFG.heroArt)]);
-  layout = layoutBottle(buildItems(state));
+  layout = layoutBottle(buildItems(state), state.pos);
   renderBand(texCanvas, layout, 220);
   drawFlat();
   bottle = createBottle($('#stage'), texCanvas);

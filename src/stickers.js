@@ -333,7 +333,7 @@ function pack(hero, rest, k) {
   return { cols, maxH, colW, gap };
 }
 
-export function layoutBottle(items) {
+export function layoutBottle(items, pos) {
   const H = BOTTLE.bandH, C = BOTTLE.circ;
   const hero = items.find((i) => i.type === 'hero');
   let rest = hero.custom ? items.filter((i) => i.type !== 'hero') : interleave(items.filter((i) => i.type !== 'hero'));
@@ -360,6 +360,7 @@ export function layoutBottle(items) {
       y += h + res.gap * scale;
     });
   });
+  if (pos) placements.forEach((p) => { const o = p.item.key && pos[p.item.key]; if (o) { p.x = o.x; p.y = o.y; } });
   return { placements, overflow, scale, width: C, height: H };
 }
 
