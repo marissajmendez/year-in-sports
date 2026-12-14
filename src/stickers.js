@@ -221,7 +221,7 @@ export function drawSticker(ctx, it) {
     const tf = `800 50px ${FONT}`, sp = 1.5;
     const wy = [...yr].map((c) => measure(tf, c) + sp), wt = measure(tf, tail) + tail.length * sp, tot = wy.reduce((a, b) => a + b, 0) + wt;
     let x = -tot / 2;
-    [...yr].forEach((c, i) => { text(ctx, c, x, 0, { size: 50, weight: 800, color: cols[i % 4], align: 'left', spacing: sp }); x += wy[i]; });
+    [...yr].forEach((c, i) => { text(ctx, c, x, 0, { size: 50, weight: 800, color: P.red, align: 'left', spacing: sp }); x += wy[i]; });
     text(ctx, tail, x, 0, { size: 50, weight: 800, color: P.black, align: 'left', spacing: sp });
     ctx.restore();
     const full = (it.name || '').trim().toUpperCase();
