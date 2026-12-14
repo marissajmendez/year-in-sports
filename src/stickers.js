@@ -138,7 +138,7 @@ export function setHeroImage(art) {
 export const stickerCount = (items) => items.filter((i) => i.type !== 'dots').length;
 export function buildItems(state) {
   const items = [];
-  items.push({ id: 'hero', type: 'hero', pill: true, w: 1.05, h: 3.3, name: (state.name || 'Your Name').trim(), year: String(state.year || ''), headline: state.headline || ['MY YEAR', 'IN SPORT'] });
+  items.push({ id: 'hero', type: 'hero', pill: true, w: 1.05, h: 4.2, name: (state.name || 'Your Name').trim(), year: String(state.year || ''), headline: state.headline || ['MY YEAR', 'IN SPORT'] });
   let ci = 0;
   const stats = [...state.stats.filter((s) => s.on && String(s.value).trim() !== ''),
     ...(state.customStats || []).filter((s) => s.label.trim() && String(s.value).trim() !== '').map((s, i) => ({ ...s, key: 'c' + i, kind: 'stat' }))];
