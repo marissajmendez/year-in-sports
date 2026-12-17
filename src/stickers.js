@@ -135,10 +135,10 @@ export function setHeroImage(art) {
   return Promise.all([load(art.halo), load(art.fill), load(art.rings), load(art.plate)]).then(([h, f, r, p]) => { if (h && f && r && p) { HERO = { halo: h, fill: f, rings: r, plate: p }; return true; } return false; });
 }
 
-export const stickerCount = (items) => items.filter((i) => i.type !== 'dots').length;
+export const stickerCount = (items) => items.filter((i) => i.type !== 'dots' && i.type !== 'spark').length;
 export function buildItems(state) {
   const items = [];
-  items.push({ id: 'hero', type: 'hero', pill: true, w: 1.0, h: 4.0, name: (state.name || 'Your Name').trim(), year: String(state.year || ''), headline: state.headline || ['MY YEAR', 'IN SPORT'] });
+  items.push({ id: 'hero', type: 'hero', pill: true, w: 2.7, h: 2.7, name: (state.name || 'Your Name').trim(), year: String(state.year || ''), headline: state.headline || ['MY YEAR', 'IN SPORT'] });
   let ci = 0;
   const stats = [...state.stats.filter((s) => s.on && String(s.value).trim() !== ''),
     ...(state.customStats || []).filter((s) => s.label.trim() && String(s.value).trim() !== '').map((s, i) => ({ ...s, key: 'c' + i, kind: 'stat' }))];
@@ -170,6 +170,8 @@ export function buildItems(state) {
     const row = dots.slice(i, i + 3).map((d) => ({ icon: tone(d.icon, sk), color: CYCLE[(ci++) % 3] }));
     items.push({ id: 'dots-' + i, type: 'dots', w: row.length * 0.84 + (row.length - 1) * 0.10 + 0.1, h: 0.9, dots: row });
   }
+  const nsp = state.sparkles == null ? 3 : Math.max(0, Math.min(8, state.sparkles | 0));
+  for (let i = 0; i < nsp; i++) items.push({ id: 'spark-' + i, type: 'spark', w: i % 2 ? 0.5 : 0.62, h: i % 2 ? 0.5 : 0.62, color: ['yellow', 'blue', 'red'][i % 3] });
   const pal = PALETTES[state.palette] ? state.palette : DEFAULT_PALETTE;
   items.forEach((i) => (i.pal = pal));
   // stable keys, so a chosen order survives edits elsewhere on the bottle
@@ -198,6 +200,7 @@ export function arrangeList(state) {
 export function orderLabel(it) {
   if (it.type === 'stat') return `${it.label}: ${it.value}${it.unit ? ' ' + it.unit : ''}`;
   if (it.type === 'seal') return `${it.label}: ${it.value}`;
+  if (it.type === 'spark') return 'Sparkle';
   if (it.type === 'race') return `${it.dist} · ${it.place}`;
   return it.text || it.label || '';
 }
@@ -210,26 +213,29 @@ export function drawSticker(ctx, it) {
   const col = P[it.color] || P.yellow;
   ctx.save();
   if (sc !== 1) ctx.scale(sc, sc);
-  if (it.type === 'hero' && it.pill) {
-    // vertical pill: colored year + YEAR IN SPORT up the middle, full name in its own pill straddling the right edge
-    const k = it.h * U / 455, IN = "Inter,'Helvetica Neue',Arial,sans-serif";
-    ctx.scale(k, k);
-    rr(ctx, -54, -227.5, 67, 455, 33.5); plate(ctx, '#fff', 8);
-    rr(ctx, 2, -99, 56, 198, 28); ctx.fillStyle = '#fff'; ctx.fill();
-    ctx.save(); ctx.translate(-20.5, 0); ctx.rotate(-Math.PI / 2);
-    const cols = [P.red, P.yellow, P.blue, P.red], yr = String(it.year || ''), tail = (yr ? ' ' : '') + 'YEAR IN SPORT';
-    const tf = `800 50px ${FONT}`, sp = 1.5;
-    const wy = [...yr].map((c) => measure(tf, c) + sp), wt = measure(tf, tail) + tail.length * sp, tot = wy.reduce((a, b) => a + b, 0) + wt;
-    let x = -tot / 2;
-    [...yr].forEach((c, i) => { text(ctx, c, x, 0, { size: 50, weight: 800, color: P.red, align: 'left', spacing: sp }); x += wy[i]; });
-    text(ctx, tail, x, 0, { size: 50, weight: 800, color: P.black, align: 'left', spacing: sp });
-    ctx.restore();
+  if (it.type === 'spark') {
+    const r = Math.min(W, H) / 2 - 7;
+    ctx.beginPath(); ctx.moveTo(0, -r);
+    ctx.quadraticCurveTo(r * 0.14, -r * 0.14, r, 0); ctx.quadraticCurveTo(r * 0.14, r * 0.14, 0, r);
+    ctx.quadraticCurveTo(-r * 0.14, r * 0.14, -r, 0); ctx.quadraticCurveTo(-r * 0.14, -r * 0.14, 0, -r); ctx.closePath();
+    plate(ctx, col, 5);
+  } else if (it.type === 'hero' && it.pill) {
+    // round badge: YEAR IN SPORT arced over a big year, full name on a banner across the lower third
+    const R = 128, IN = "Inter,'Helvetica Neue',Arial,sans-serif";
+    ctx.beginPath(); ctx.arc(0, -8, R, 0, Math.PI * 2); plate(ctx, '#fff', 8);
+    ctx.beginPath(); ctx.arc(0, -8, R - 17, 0, Math.PI * 2); ctx.strokeStyle = curInk; ctx.lineWidth = 3; ctx.stroke();
+    // arced title
+    const t = 'YEAR IN SPORT', tf = `800 27px ${FONT}`, sp = 3, rt = R - 36;
+    const cw = [...t].map((c) => measure(tf, c) + sp), span = cw.reduce((x, y) => x + y, 0) / rt;
+    let ang = -Math.PI / 2 - span / 2;
+    [...t].forEach((c, i) => { const a2 = ang + cw[i] / rt / 2; ctx.save(); ctx.translate(Math.cos(a2) * rt, -8 + Math.sin(a2) * rt); ctx.rotate(a2 + Math.PI / 2); text(ctx, c, 0, 0, { size: 27, weight: 800, color: P.black }); ctx.restore(); ang += cw[i] / rt; });
+    // year, big
+    text(ctx, String(it.year || ''), 0, -14, { size: 92, weight: 800, color: P.red, spacing: 2 });
+    // name banner straddling the lower edge
+    rr(ctx, -118, 36, 236, 52, 26); plate(ctx, '#fff', 6);
     const full = (it.name || '').trim().toUpperCase();
-    rr(ctx, 6, -95, 48, 190, 24); plate(ctx, '#fff', 5);
-    let ns = 22; while (ns > 9 && measure(`800 ${ns}px ${IN}`, full) + full.length * 1 > 160) ns -= 0.5;
-    ctx.save(); ctx.translate(30, 0); ctx.rotate(-Math.PI / 2);
-    text(ctx, full, 0, 0, { size: ns, weight: 800, color: P.black, family: IN, spacing: 1 });
-    ctx.restore();
+    let ns = 26; while (ns > 10 && measure(`800 ${ns}px ${IN}`, full) + full.length > 200) ns -= 0.5;
+    text(ctx, full, 0, 63, { size: ns, weight: 800, color: P.black, family: IN, spacing: 1 });
   } else if (it.type === 'hero') {
     if (HERO) {
       const S = HERO_SCALE, ox = -HERO_PX[0] * S / 2, oy = -HERO_PX[1] * S / 2, dw = HERO_PX[0] * S, dh = HERO_PX[1] * S;
@@ -347,7 +353,7 @@ export function drawSticker(ctx, it) {
 // Grouped order: milestones/activities (emoji circles), then stats, then races, then word blocks (clubs, badges, seals).
 // Each group stays together, so races stack in one column and the word blocks sit side by side.
 function interleave(list) {
-  const rank = { dots: 0, stat: 1, race: 2, seal: 3, oval: 3, pill: 3 };
+  const rank = { dots: 0, stat: 1, spark: 1.5, race: 2, seal: 3, oval: 3, pill: 3 };
   return list.map((it, i) => [it, i]).sort((a, b) => (rank[a[0].type] ?? 4) - (rank[b[0].type] ?? 4) || a[1] - b[1]).map((x) => x[0]);
 }
 

@@ -224,7 +224,7 @@ function skinRows() {
     wrap.appendChild(b);
   });
 }
-const pillRows = () => { palRows(); chipRows('#pillRows', state.pills, (p) => p.text); skinRows(); chipRows('#actRows', state.activities, (p) => p.text); chipRows('#mileRows', state.milestones.filter((p) => !FUN_SET.has(p.text)), (p) => p.text); chipRows('#funRows', state.milestones.filter((p) => FUN_SET.has(p.text)), (p) => p.icon + ' ' + p.text); clubRows(); };
+const pillRows = () => { palRows(); chipRows('#pillRows', state.pills, (p) => p.text); skinRows(); chipRows('#actRows', state.activities, (p) => p.text); chipRows('#mileRows', state.milestones.filter((p) => !FUN_SET.has(p.text)), (p) => p.text); chipRows('#funRows', state.milestones.filter((p) => FUN_SET.has(p.text)), (p) => p.icon + ' ' + p.text); clubRows(); const spEl = document.querySelector('#sparkles'); if (spEl) spEl.value = state.sparkles == null ? 3 : state.sparkles; };
 const SAYINGS = ['Gilbert\'s Gazelles', 'Run with Joy', 'Certified Strava Royalty', 'Social Butterfly', 'Kudos Machine', 'Local Legend'];
 const hasBadge = (name) => state.customBadges.some((t) => String(t).trim().toLowerCase() === name.toLowerCase());
 const addBadgeText = (t) => { t = t.trim(); if (!t || hasBadge(t)) return true; state.customBadges.push(t); if (itemCount() > live.maxStickers) { state.customBadges.pop(); flash(`The most that fit is ${live.maxStickers} stickers. Turn something else off first.`); return false; } return true; };
@@ -742,3 +742,5 @@ async function loadLive() {
     } else if (words.length > 1 && !still) setInterval(() => { f.classList.add('out'); setTimeout(() => { wi = (wi + 1) % words.length; f.textContent = words[wi]; f.classList.remove('out'); }, 260); }, 2200);
   }
 }
+
+{ const spEl = document.querySelector('#sparkles'); if (spEl) spEl.oninput = () => { state.sparkles = Math.max(0, Math.min(8, +spEl.value || 0)); redraw(); }; }
