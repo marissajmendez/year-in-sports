@@ -1,4 +1,4 @@
-import { posKey, arrangeList, orderLabel, buildItems, stickerCount, layoutBottle, renderBand, ensureFonts, setHeroImage, seamShift, heroShift, tone, SKINS, PALETTES, DEFAULT_PALETTE } from './stickers.js';
+import { posKey, arrangeList, orderLabel, buildItems, stickerCount, layoutBottle, renderBand, ensureFonts, setHeroImage, seamShift, heroShift, tone, SKINS, PALETTES, DEFAULT_PALETTE, CYCLE } from './stickers.js';
 import { createBottle } from './bottle.js';
 
 const CFG = Object.assign({ price: 100, shipping: [], pay: {}, orderEndpoint: '', maxStickers: 14, demoCodes: {}, productionBusinessDays: 10, shippingDays: '', reserve: { on: false } }, window.BOTTLE_CONFIG || {});
@@ -21,10 +21,10 @@ const STAT_DEFS = [
   { key: 'days', label: 'Total days active', unit: '', value: '216', on: true },
 ];
 const ACTIVITIES = [['Running', '🏃'], ['Biking', '🚴'], ['Yoga', '🧘'], ['Pilates', '🤸'], ['Gym', '🏋️'], ['Swimming', '🏊'], ['Hiking', '🥾'], ['Walking', '🚶']];
-const MILESTONES = [['Got engaged', '💎'], ['Got married', '💍'], ['Moved', '📦'], ['New job', '💼'], ['New dog', '🐶'], ['New baby', '👶'], ['Graduated', '🎓'], ['Bought a home', '🔑'], ['Launched a business', '✨']];
+const MILESTONES = [['Got engaged', '💎'], ['Got married', '💍'], ['Moved', '📦'], ['New job', '💼'], ['New dog', '🐶'], ['New baby', '👶'], ['Graduated', '🎓'], ['Bought a home', '🔑']];
 const PILLS = ['Powered by kudos', 'Miles over excuses', 'Show up daily'];
 const YEAR = '2026';
-const FUN = [['Thumbs up', '👍'], ['Medal', '🏅'], ['Trophy', '🏆'], ['Star', '⭐'], ['On fire', '🔥'], ['Lightning', '⚡'], ['Kudos', '❤'], ['Crown', '👑'], ['Party', '🎉'], ['Rocket', '🚀']];
+const FUN = [['Star', '⭐'], ['Flag', '🚩'], ['Trophy', '🏆'], ['New relationship', '💞']];
 const FUN_SET = new Set(FUN.map((x) => x[0]));
 const SAMPLE_ON = new Set(['Running', 'Biking', 'Yoga', 'Hiking', 'New job', 'Moved']);
 const fresh = () => ({
@@ -36,7 +36,7 @@ const fresh = () => ({
   activities: ACTIVITIES.map(([text, icon]) => ({ text, icon, on: SAMPLE_ON.has(text) })), milestones: MILESTONES.concat(FUN).map(([text, icon]) => ({ text, icon, on: SAMPLE_ON.has(text) })),
 });
 const upgrade = (d) => {
-  const f = fresh(); d.activities = d.activities || f.activities; d.milestones = d.milestones || f.milestones; f.milestones.forEach((m) => { if (!d.milestones.some((o) => o.text === m.text)) d.milestones.push(m); }); d.colors = d.colors || {}; d.year = YEAR;
+  const f = fresh(); d.activities = d.activities || f.activities; d.milestones = d.milestones || f.milestones; f.milestones.forEach((m) => { if (!d.milestones.some((o) => o.text === m.text)) d.milestones.push(m); }); d.activities = d.activities.filter((a) => f.activities.some((o) => o.text === a.text)); d.milestones = d.milestones.filter((m) => f.milestones.some((o) => o.text === m.text)); d.colors = d.colors || {}; d.year = YEAR;
   d.stats = f.stats.map((x) => Object.assign({}, x, (d.stats.find((o) => o.key === x.key) || {})));                 // retired stats (PRs, kudos, longest run) drop out
   const old = d.pills || []; d.customBadges = d.customBadges || [];
   if (old.some((p) => /run with joy/i.test(p.text) && p.on) && !d.customBadges.some((t) => /run with joy/i.test(t))) d.customBadges.push('Run with Joy');
@@ -97,7 +97,7 @@ function drawFlat() {
   const end = () => {
     if (!drag) return; const { p, moved } = drag; drag = null; C.style.cursor = 'default';
     if (!moved) {   // a tap on a sticker changes its color
-      const k = p.item.key; if (k) { const cyc = ['red', 'yellow', 'blue'], now = (state.colors || {})[k] || (p.item.type === 'dots' ? p.item.dots[0].color : p.item.color); state.colors = { ...(state.colors || {}), [k]: cyc[(cyc.indexOf(now) + 1) % 3] }; redraw(); }
+      const k = p.item.key; if (k) { const cyc = CYCLE, now = (state.colors || {})[k] || (p.item.type === 'dots' ? p.item.dots[0].color : p.item.color); state.colors = { ...(state.colors || {}), [k]: cyc[(cyc.indexOf(now) + 1) % cyc.length] }; redraw(); }
       return;
     }
     state.pos = { ...(state.pos || {}), [posKey(p.item)]: { x: +p.x.toFixed(3), y: +p.y.toFixed(3) } };
@@ -207,7 +207,7 @@ function chipRows(wrapId, arr, label, iconOnly) {
   });
 }
 function palRows() {
-  const wrap = $('#palRows'); wrap.innerHTML = '';
+  const wrap = $('#palRows'); if (!wrap) return; wrap.innerHTML = '';
   Object.entries(PALETTES).forEach(([key, P]) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'pal' + ((state.palette || DEFAULT_PALETTE) === key ? ' on' : ''); b.setAttribute('aria-label', P.label + ' colors');
     b.innerHTML = `<span class="dots"><i style="background:${P.red}"></i><i style="background:${P.yellow}"></i><i style="background:${P.blue}"></i></span><span>${P.label}</span>`;
@@ -224,7 +224,7 @@ function skinRows() {
     wrap.appendChild(b);
   });
 }
-const pillRows = () => { palRows(); chipRows('#pillRows', state.pills, (p) => p.text); skinRows(); chipRows('#actRows', state.activities, (p) => p.text); chipRows('#mileRows', state.milestones.filter((p) => !FUN_SET.has(p.text)), (p) => p.text); chipRows('#funRows', state.milestones.filter((p) => FUN_SET.has(p.text)), (p) => p.icon + ' ' + p.text); clubRows(); const spEl = document.querySelector('#sparkles'); if (spEl) spEl.value = state.sparkles == null ? 3 : state.sparkles; };
+const pillRows = () => { palRows(); chipRows('#pillRows', state.pills, (p) => p.text); skinRows(); chipRows('#actRows', state.activities, (p) => p.text); chipRows('#mileRows', state.milestones.filter((p) => !FUN_SET.has(p.text)), (p) => p.text); chipRows('#funRows', state.milestones.filter((p) => FUN_SET.has(p.text)), (p) => p.text); clubRows(); const spEl = document.querySelector('#sparkles'); if (spEl) spEl.value = state.sparkles == null ? 3 : state.sparkles; };
 const SAYINGS = ['Gilbert\'s Gazelles', 'Run with Joy', 'Certified Strava Royalty', 'Social Butterfly', 'Kudos Machine', 'Local Legend'];
 const hasBadge = (name) => state.customBadges.some((t) => String(t).trim().toLowerCase() === name.toLowerCase());
 const addBadgeText = (t) => { t = t.trim(); if (!t || hasBadge(t)) return true; state.customBadges.push(t); if (itemCount() > live.maxStickers) { state.customBadges.pop(); flash(`The most that fit is ${live.maxStickers} stickers. Turn something else off first.`); return false; } return true; };
@@ -254,10 +254,10 @@ const badgeRows = () => clubRows();
 const addRow = (arr, item, build, sel) => { arr.push(item); build(); const last = $(sel).lastChild; last && last.querySelector('input').focus(); };
 $('#addStat').onclick = () => addRow(state.customStats, { label: '', value: '', unit: '' }, customStatRows, '#customStats');
 $('#recolor').onclick = () => {   // pick colors so stickers that sit close together don't share one
-  const W = layout.width, sh = heroShift(layout), cols = ['red', 'yellow', 'blue'], cnt = { red: 0, yellow: 0, blue: 0 }, got = {};
+  const W = layout.width, sh = heroShift(layout), cols = CYCLE, cnt = Object.fromEntries(CYCLE.map((c) => [c, 0])), got = {};
   const P = layout.placements.filter((p) => p.item.key).map((p) => ({ k: p.item.key, x: (((p.x + sh) % W) + W) % W, y: p.y })).sort((a, b) => a.x - b.x || a.y - b.y);
   P.forEach((a) => {
-    const score = { red: 0, yellow: 0, blue: 0 };
+    const score = Object.fromEntries(CYCLE.map((c) => [c, 0]));
     P.forEach((b) => { const c = got[b.k]; if (!c || b === a) return; const d = Math.hypot(a.x - b.x, a.y - b.y); if (d < 2.3) score[c] += (2.4 - d) * (2.4 - d); });
     const best = cols.slice().sort((x, y) => score[x] - score[y] || cnt[x] - cnt[y])[0]; got[a.k] = best; cnt[best]++;
   });

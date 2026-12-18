@@ -20,6 +20,7 @@ const fonts = [
   font('inter', 'inter-latin-600-normal.woff2', 'Inter', 600),
   font('inter', 'inter-latin-700-normal.woff2', 'Inter', 700),
   font('inter', 'inter-latin-800-normal.woff2', 'Inter', 800),
+  font('inter', 'inter-latin-900-normal.woff2', 'Inter', 900),
   font('space-mono', 'space-mono-latin-400-normal.woff2', 'Space Mono', 400),
   font('space-mono', 'space-mono-latin-700-normal.woff2', 'Space Mono', 700),
 ].join('\n');
