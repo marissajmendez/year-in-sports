@@ -282,8 +282,16 @@ function renderOverview() {
   else soon.push([`${ready} of ${size} bottles ready for print.`, '']);
   if (waitingGift) soon.push([`Waiting for ${waitingGift} stat${waitingGift === 1 ? '' : 's'}.`, 'color:#b45309']);
   if (cnt('On sheet')) soon.push([`${cnt('On sheet')} bottles are on a sheet at the printer. When the stickers arrive, mark them Printed.`, '']);
-  const li = (a, none) => a.length ? '<ul>' + a.map((t) => (t.cb ? `<li style="list-style:none;margin-left:-18px"><label><input type="checkbox" id="boCheck" style="width:auto"> ${esc(t.cb)}</label></li>` : Array.isArray(t) ? `<li style="${t[1]}">${esc(t[0])}</li>` : `<li>${esc(t)}</li>`)).join('') + '</ul>' : none;
+  const REMINDERS = [
+    { id: 'post-actuals', date: '2026-12-21', text: 'Post again on Strava and Facebook with photos of the real bottles (Mon or Tue).' },
+    { id: 'gilbert-followup', date: '2026-12-26', text: 'Follow up with Gilbert: send a bottle photo and the running total.' }
+  ];
+  let doneRem = {}; try { doneRem = JSON.parse(localStorage.getItem('yim_rem_done') || '{}'); } catch (e) {}
+  const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  REMINDERS.filter((r) => !doneRem[r.id]).forEach((r) => { if (r.date <= today) now.push({ rem: r.id, text: r.text }); else soon.push([`${r.text} (from ${new Date(r.date + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })})`, '']); });
+  const li = (a, none) => a.length ? '<ul>' + a.map((t) => (t.rem ? `<li style="list-style:none;margin-left:-18px"><label><input type="checkbox" class="remCk" data-id="${esc(t.rem)}" style="width:auto"> ${esc(t.text)}</label></li>` : t.cb ? `<li style="list-style:none;margin-left:-18px"><label><input type="checkbox" id="boCheck" style="width:auto"> ${esc(t.cb)}</label></li>` : Array.isArray(t) ? `<li style="${t[1]}">${esc(t[0])}</li>` : `<li>${esc(t)}</li>`)).join('') + '</ul>' : none;
   $('#todo').innerHTML = `<div class="grp">${now.length ? '➡️ Now' : '<span style="color:#1a7f37">✅ Now: None</span>'}</div>${li(now, '')}<div class="grp">🔜 Soon</div>${li(soon, '<p class="sub" style="margin:2px 0">None</p>')}`;
+  document.querySelectorAll('.remCk').forEach((c) => { c.onchange = () => { try { doneRem[c.dataset.id] = true; localStorage.setItem('yim_rem_done', JSON.stringify(doneRem)); } catch (e) {} renderOverview(); }; });
   const bc = $('#boCheck'); if (bc) bc.onchange = async () => { try { const r = await api('set_bottles_ordered', { count: needed }); server.bottlesOrdered = r.bottlesOrdered; renderOverview(); flashMsg('Marked ' + needed + ' bottles as ordered.'); } catch (e) { bc.checked = false; flashMsg(e.message); } };
   const ch = (server && server.charity) || {};
   $('#boInfo').textContent = `${ordered} ordered, ${needed} paid bottles need one`; $('#boCount').value = Math.max(ordered, needed);
