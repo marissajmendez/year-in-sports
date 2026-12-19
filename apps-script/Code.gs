@@ -408,6 +408,8 @@ function createOrder_(o) {
       mail_(email, subj,
         'Thanks, ' + first + '!' + (nOwn > 0 ? '\n\nYour order is in.' : '') +
         '\n\nTo start your ' + (p.count > 1 ? 'order' : 'bottle') + ', send $' + p.total.toFixed(2) + ' to ' + payTo + ' and put ' + cartId + ' in the note. Your bottle starts once payment arrives, and ships about 3 weeks later.' +
+        (p.pwyw ? '\n\nYou chose $' + p.unit.toFixed(2) + ' per bottle. My cost is $' + settings.cost.toFixed(2) + ' a bottle' + (p.donation ? ', so $' + p.donation.toFixed(2) + ' of your order goes to ' + settings.charityName + '. Thank you!' : '. Thank you!') +
+          (p.donation ? ' If you would like to give a different amount, just send that amount instead, and the donation will follow.' : '') : '') +
         '\n\n## Your order\n' + bullets_(priceLines) + (perBottle2 ? '\n\n' + perBottle2 : '') + (giftBlock ? '\n\n' + giftBlock : '') +
         '\n\nEvery bottle is personalized, so returns aren\'t accepted. Cancel any time before you pay, or within 24 hours of paying if your bottle hasn\'t been printed. If a bottle arrives damaged or a sticker is wrong, send a photo within 14 days and it will be replaced or fixed.' +
         '\n\n' + signoff_(settings), pics);
@@ -425,7 +427,7 @@ function createOrder_(o) {
   } catch (e) {}
   try {
     mail_(Session.getEffectiveUser().getEmail(), (settings.reserve ? 'New RESERVATION ' : '🛒 New order ') + cartId + ' — ' + p.count + ' bottle' + (p.count === 1 ? '' : 's') + ' ($' + p.total.toFixed(2) + ')',
-      name + ' <' + email + '> ' + (settings.reserve ? 'reserved' : 'ordered') + '. Status: ' + statusNow + '.' + (settings.reserve && Number(o.pricePoint) ? ' Would pay: $' + Number(o.pricePoint) + '.' : '') + '\n' + priceLines + '\n\n' + summary + (friends.filter(function (f) { return !f.email; }).length ? '\n\nPHONE-ONLY GIFTS (text them their link):\n' + friends.map(function (f, i) { return f.email ? '' : f.name + ' ' + f.phone + ' → ' + (links[i] || '').replace(/^Gift \d+: /, ''); }).filter(Boolean).join('\n') : ''), pics);
+      name + ' <' + email + '> ' + (settings.reserve ? 'reserved' : 'ordered') + '. Status: ' + statusNow + '.' + (settings.reserve && Number(o.pricePoint) ? ' Would pay: $' + Number(o.pricePoint) + '.' : '') + (p.pwyw ? ' Their price: $' + p.unit.toFixed(2) + ' per bottle. When the Venmo arrives, type the amount next to Mark paid.' : '') + '\n' + priceLines + '\n\n' + summary + (friends.filter(function (f) { return !f.email; }).length ? '\n\nPHONE-ONLY GIFTS (text them their link):\n' + friends.map(function (f, i) { return f.email ? '' : f.name + ' ' + f.phone + ' → ' + (links[i] || '').replace(/^Gift \d+: /, ''); }).filter(Boolean).join('\n') : ''), pics);
   } catch (e) {}
   return { ok: true, orderId: cartId, orderIds: ids, status: statusNow, reserve: !!settings.reserve, pricing: p, summary: summary, gifts: tokens, emailed: true };
 }
@@ -601,11 +603,17 @@ function notifySweep_() {
         // 1. payment received, once per order, to the person who ordered
         if (PAID_SET.indexOf(r[2]) >= 0 && !r[E] && !paidDone[cart]) {
           paidDone[cart] = true;
-          var first = firstName_(r[6]);
+          var first = firstName_(r[6]), give = '';
+          if (settings.pwyw && charityOn_(settings)) {   // this order's share for the charity: received (or total due) − shipping − cost × bottles
+            var cartRows = rows.filter(function (x) { return (x[24] || x[0]) === cart; }), head = cartRows.filter(function (x) { return x[17] !== ''; })[0] || r;
+            var got = head[RECV] !== '' && head[RECV] !== undefined && !isNaN(Number(head[RECV])) ? Number(head[RECV]) : Number(head[17]) || 0;
+            var share = money_(Math.max(0, got - (Number(head[16]) || 0) - settings.cost * cartRows.length));
+            if (share > 0) give = '\n\n💛 $' + share.toFixed(2) + ' of your payment goes to ' + settings.charityName + '. In January, every buyer gets an email with the total we raised together.';
+          }
           mail_(String(r[7]), first + "'s Year in Motion: 🫟 Bottle in production",
             'Thanks, ' + first + '!\n\n' + (rows.some(function (x) { return (x[24] || x[0]) === cart && x[26] !== 'Gift'; })
               ? 'Payment received, and your bottle is in production.\n\nIt ships in about 3 weeks, and you will get an email with tracking when it does.'
-              : 'Payment received. Each gift goes into production as soon as your friend adds their stats.') + '\n\n' + signoff_(settings));
+              : 'Payment received. Each gift goes into production as soon as your friend adds their stats.') + give + '\n\n' + signoff_(settings));
           rows.forEach(function (x, k) { if ((x[24] || x[0]) === cart && PAID_SET.indexOf(x[2]) >= 0 && !x[E]) setCell(k, E, 'Paid'); });
         }
         // 2. shipped, to whoever gets the bottle

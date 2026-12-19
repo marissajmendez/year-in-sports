@@ -41,6 +41,13 @@ t('one email per paid buyer with the total and receipt link; unpaid buyers skipp
 t('refuses to send twice unless asked again', () => { const r = s.post({ action: 'charity_thanks', key: K }); assert.equal(r.ok, false); assert.equal(r.already, true); });
 t('non-https receipt links are dropped', () => { const before = s.mails.length; s.post({ action: 'charity_thanks', key: K, again: true, receipt: 'javascript:alert(1)' }); assert.ok(!/javascript/.test(s.mails.slice(before).map((m) => m.body).join(''))); });
 
+console.log('Emails');
+t('order email explains the chosen price and charity share', () => { const s4 = pin(create()); s4.post(order({ email: 'em@example.com', amount: 50 })); const m = s4.mails.find((x) => x.to === 'em@example.com'); assert.ok(/You chose \$50\.00 per bottle\. My cost is \$18\.00 a bottle, so \$32\.00 of your order goes to Back on My Feet/.test(m.body), m.body); const own = s4.mails.find((x) => x.to === 'owner@example.com'); assert.ok(/Their price: \$50\.00/.test(own.body)); });
+t('payment-received email states the charity share from the amount received', () => {
+  const s5 = pin(create()); s5.props.SWEEP_START = '2000-01-01'; const r = s5.post(order({ email: 'pd@example.com', amount: 35 })); s5.post({ action: 'status', key: K, orderIds: [r.orderId], status: 'Paid', received: 60 });
+  s5.run('notifySweep_()'); const m = s5.mails.find((x) => x.to === 'pd@example.com' && /production/.test(x.subject)); assert.ok(m, 'no paid email'); assert.ok(/\$42\.00 of your payment goes to Back on My Feet/.test(m.body), m.body);
+});
+
 console.log('Reserve mode still wins over pay what you want');
 t('reserve on → reserve price, no pwyw', () => { const s3 = create(); s3.post({ action: 'set_setting', key: K, name: 'RESERVE_MODE', value: 'TRUE' }); assert.equal(s3.get({ action: 'config' }).pwyw.on, false); assert.equal(s3.post(order({ amount: 5 })).pricing.unit, 85); });
 console.log(`\n${pass} passed`);
