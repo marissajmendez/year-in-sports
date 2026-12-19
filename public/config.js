@@ -66,7 +66,7 @@ window.BOTTLE_CONFIG = {
     eyebrow: "",
     title: "It all started with the Gazelles.",
     body: [
-      "We became friends at Gilbert's Gazelles, our local run club. What better way to celebrate a friendship than a bottle with each friend's own stats on it?",
+      "Marissa made new friends at Gilbert's Gazelles, our local run club. What better way to celebrate a friendship than a bottle with each friend's own stats on it?",
       "Every dollar above the cost of materials goes to the Gazelle Foundation, Coach Gilbert's nonprofit bringing clear water to Burundi."
     ],
     footer: "Made by Marissa. Questions? Text 916-317-1359."

@@ -577,7 +577,7 @@ function readOrders_() {
 function adminState_() {
   var st = getSettings_();
   return { ok: true, orders: readOrders_(), settings: st, charity: charityTally_(st), thanked: PropertiesService.getScriptProperties().getProperty('CHARITY_THANKED') || '', codes: readCodes_().map(function (c) { return { code: c.code, percent: c.percent, active: c.active, expires: c.expires, used: c.used }; }),
-    openCount: openOrderCount_(), statuses: STATUSES };
+    openCount: openOrderCount_(), statuses: STATUSES, bottlesOrdered: Number(PropertiesService.getScriptProperties().getProperty('BOTTLES_ORDERED')) || 0 };
 }
 function headers_(sh) { if (String(sh.getRange(1, RECV + 1).getValues()[0][0]) !== HEADERS[RECV]) sh.getRange(1, RECV + 1).setValue(HEADERS[RECV]); }   // older sheets get the new column title
 function setStatus_(ids, status, received) {
@@ -679,6 +679,7 @@ function doPost(e) {
       case 'status': return json_(setStatus_(body.orderIds || [], body.status, body.received));
       case 'charity_thanks': return json_(charityThanks_(body));
       case 'email_overview': return json_(emailOverview_());
+      case 'set_bottles_ordered': { var bo = Math.max(0, Math.min(1000, Math.round(Number(body.count) || 0))); PropertiesService.getScriptProperties().setProperty('BOTTLES_ORDERED', String(bo)); return json_({ ok: true, bottlesOrdered: bo }); }
       case 'nudge_payment': return json_(nudgePayment_(String(body.orderId || '')));
       case 'set_setting':
         if (['ORDERS_OPEN', 'MAX_OPEN_ORDERS', 'MAX_STICKERS', 'PRICE', 'SHIPPING_COST', 'CLOSED_MESSAGE', 'SITE_URL', 'SHEET_SIZE', 'LIST_PRICE', 'RESERVE_MODE', 'RESERVE_PRICE', 'RESERVE_FULL_PRICE', 'RESERVE_DEADLINE', 'RESERVE_ETA', 'CONTACT_PHONE', 'RESERVE_PRICE_POINTS', 'FREE_SHIP_MIN', 'BONUS_MIN', 'BONUS_TEXT', 'PAY_WHAT_YOU_WANT', 'SUGGESTED_PRICE', 'COST_PER_BOTTLE', 'CHARITY_NAME', 'CHARITY_URL', 'CHARITY_END'].indexOf(body.name) < 0) return json_({ ok: false, error: 'Unknown setting' });
