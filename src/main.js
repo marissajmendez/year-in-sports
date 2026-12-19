@@ -296,7 +296,7 @@ function renderBill() {
   const p = calc();
   const R = RES(); document.body.classList.toggle('reserve', !!R.on && !giftMode);
   $('#priceTop').innerHTML = p.early && !p.unitDisc ? `<s>${money(p.list)}</s>${money(p.unit)}` : p.unitDisc ? `<s>${money(p.unit)}</s>${money(p.unitAfter)}` : money(p.unit);
-  $('#codeBox').hidden = PW(); if (PW()) { $('#codeMsg').hidden = true; $('#refBanner').hidden = true; }
+  $('#codeBox').hidden = true; if (PW()) { $('#codeMsg').hidden = true; $('#refBanner').hidden = true; }
   renderPwyw(p);
   $('#priceSub').innerHTML = PW() && !R.on ? (myAmount === null ? 'suggested · pay what feels right' : 'your price · per bottle') : R.on ? `early reserve price${R.deadline ? '<br>until ' + niceDate(R.deadline) : ''}` : p.pct ? esc(`${p.pct}% off applied`) : p.early ? 'early price' : p.n > 1 ? 'per bottle' : 'custom bottle';
   const perk = $('#perk'); const perks = [live.freeShipMin > 0 ? (p.freeShip ? '✓ Free shipping on your order' : `Order ${live.freeShipMin}+ bottles and shipping is free`) : '', R.on && R.bonusMin > 0 && R.bonusText ? (p.bonus ? `✓ Plus ${R.bonusText}` : `Order ${R.bonusMin}+ and get ${R.bonusText}`) : ''].filter(Boolean); perk.hidden = !perks.length; perk.innerHTML = perks.map(esc).join('<br>');
@@ -312,11 +312,13 @@ function renderBill() {
   $('#addGift').textContent = rsvNow ? '🎁 Reserve a bottle for a friend' : '🎁 Gift a bottle to a friend';
   const pwSimple = PW() && !giftMode, brk = pwSimple && p.nOwn > 0 && !R.on;   // pay-what-you-want: the amount box above already says the price, so skip repeating it
   const shipLine = p.nOwn > 0 ? `<div class="ln"><span>${p.freeShip ? 'Shipping (free with 2+ bottles)' : R.on ? 'Shipping (estimated)' : shipChoice() === 'ship' ? `Shipping (USPS)${p.nOwn > 1 ? ', your bottles together' : ''}` : 'Local pickup'}</span><span>${p.shipOwn ? money(p.shipOwn) : 'free'}</span></div>` : '';
-  $('#bill').innerHTML =
-    (brk ? `<div class="ln"><span>${p.n > 1 ? p.n + ' bottles' : 'Bottle'} and materials</span><span>${money(r2(p.unitAfter * p.n - p.donation))}</span></div>` + (p.donation ? `<div class="ln disc"><span>💛 Donation to ${esc(live.charity.name)}</span><span>${money(p.donation)}</span></div><div class="ln sub"><span>Your price</span><span>${money(r2(p.unitAfter * p.n))}</span></div>` : '') : '') +
-    (brk || (pwSimple && p.n === 1) ? '' : `<div class="ln"><span>${p.n > 1 ? `${p.n} custom bottles × ${money(p.list)}` : 'Custom bottle'}${PW() ? ' (your price)' : ''}</span><span>${p.discount ? `<s>${money(p.original)}</s>` : money(r2(p.list * p.n))}</span></div>`) +
-    (p.early ? `<div class="ln disc"><span>Early price savings</span><span>−${money(p.earlySave)}</span></div>` : '') +
-    (p.discount ? `<div class="ln disc"><span>Discount ${esc(p.code)} (${p.pct}% off${p.n > 1 ? ' each' : ''})</span><span>−${money(p.discount)}</span></div><div class="ln"><span>Price after discount</span><span>${money(p.after)}</span></div>` : '') +
+  const ownLn = (pwSimple && p.n === 1) ? '' : `<div class="ln"><span>${p.n > 1 ? `${p.n} custom bottles × ${money(p.list)}` : 'Custom bottle'}${PW() ? ' (your price)' : ''}</span><span>${p.discount ? `<s>${money(p.original)}</s>` : money(r2(p.list * p.n))}</span></div>`;
+  const preLines = brk ? `<div class="ln"><span>${p.n > 1 ? p.n + ' bottles' : 'Bottle'} and materials</span><span>${money(r2(p.unitAfter * p.n - p.donation))}</span></div>` + (p.donation ? `<div class="ln disc"><span>💛 Donation to ${esc(live.charity.name)}</span><span>${money(p.donation)}</span></div>` : '') :
+    ownLn + (p.early ? `<div class="ln disc"><span>Early price savings</span><span>−${money(p.earlySave)}</span></div>` : '') +
+    (p.discount ? `<div class="ln disc"><span>Discount ${esc(p.code)} (${p.pct}% off${p.n > 1 ? ' each' : ''})</span><span>−${money(p.discount)}</span></div><div class="ln"><span>Price after discount</span><span>${money(p.after)}</span></div>` : '');
+  $('#ypRow').hidden = !brk; $('#ypPer').textContent = p.n > 1 ? 'per bottle' : '';
+  $('#billA').innerHTML = preLines;
+  $('#billB').innerHTML =
     (pwSimple && !p.ship && p.nGiftShip === 0 ? '' : shipLine) +
     (p.nGiftShip && !p.freeShip ? `<div class="ln"><span>Gift shipping (${p.nGiftShip} × ${money(live.shipPrice)}), sent straight to your friend${p.nGiftShip > 1 ? 's' : ''}</span><span>${money(p.shipGift)}</span></div>` : '') +
     `<div class="ln total"><span>${R.on ? 'Estimated total · pay later' : 'Total'}</span><b>${money(p.total)}</b></div>` +
@@ -329,9 +331,9 @@ function renderBill() {
 function renderPwyw(p) {
   const on = PW() && !giftMode; $('#pwywWrap').hidden = !on; if (!on) return;
   const c = live.charity, cost = live.pwyw.cost || 0, link = c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.name)}</a>` : esc(c.name || '');
-  $('#pwywWhy').innerHTML = cost ? `Each bottle costs ${money(cost)} to make (the YETI bottle and stickers).${c.on ? ` Everything above that goes to ${link}.` : ''}` : '';
+  $('#pwywWhy').innerHTML = cost ? `${c.on ? `Everything above cost goes to the ${link}.` : `Each bottle costs ${money(cost)} to make.`}` : '';
   const inp = $('#pwywAmt'); if (document.activeElement !== inp) inp.value = String(p.unitAfter);
-  $('#pwywSug').textContent = `per bottle · suggested ${money(live.pwyw.suggested)}`;
+  $('#pwywSug').textContent = `suggested ${money(live.pwyw.suggested)}`;
 }
 $('#pwywAmt').addEventListener('input', (e) => { const v = e.target.value.replace(/[^0-9.]/g, ''); myAmount = v === '' ? null : v; renderBill(); });
 $('#pwywAmt').addEventListener('blur', (e) => { e.target.value = String(pwUnit()); });

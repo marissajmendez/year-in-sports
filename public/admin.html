@@ -35,7 +35,7 @@
 .tabs button{border:1.5px solid var(--ink);background:#fff;color:var(--ink);border-radius:99px;padding:8px 16px;font:800 15px 'Fraunces';letter-spacing:.04em;text-transform:uppercase;cursor:pointer}.tabs button[aria-selected=true]{background:var(--ink);color:#fff}
 .funnel{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:8px 0 14px}.fs{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;cursor:pointer;text-align:left}.fs b{display:block;font:800 30px 'Fraunces'}.fs span{font-size:12px;color:var(--mut)}.fs.hot{border-color:var(--ink);background:#fff8e1}
 .todo{margin:0 0 14px;padding-left:20px}.todo li{margin:4px 0}.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}.links a.btn{display:block;text-align:center;text-decoration:none}
-.todo .grp{list-style:none;margin-left:-20px;font:800 15px 'Fraunces';text-transform:uppercase;margin-top:8px}.recv2{width:6em;padding:4px 6px;font-size:14px}
+.todo ul{margin:4px 0 8px;padding-left:22px}.todo .grp{font:800 15px 'Fraunces';text-transform:uppercase;margin-top:8px}.bar button.refresh,button.refresh{border:0;border-radius:12px;background:#1a7f37;color:#fff;font:800 16px 'Fraunces';letter-spacing:.05em;text-transform:uppercase;padding:10px 16px;cursor:pointer}.recv2{width:6em;padding:4px 6px;font-size:14px}
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%94%92%3C/text%3E%3C/svg%3E">
 </head>
@@ -50,16 +50,15 @@
   </div>
 
   <div id="app" hidden>
-    <h2 style="font-size:30px">Year in Motion admin</h2>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><h2 style="font-size:30px;margin:0">Year in Motion admin</h2><button id="reload" class="refresh">↻ Refresh</button></div>
     <nav class="tabs" id="tabs" role="tablist"><button data-t="overview">Overview</button><button data-t="orders">Orders</button><button data-t="gang">Gang sheet</button><button data-t="emails">Emails</button><button data-t="flow">Email flow</button><button data-t="shop">Shop controls</button></nav>
     <div class="bar">
-      <button id="reload">Refresh</button>
       <label class="chip" style="font-style:normal"><input type="checkbox" id="showAll" style="width:auto"> show shipped/printed</label>
       <span class="sub" id="msg" style="margin:0"></span>
     </div>
     <div data-tab="overview">
       <div class="funnel" id="funnel"></div>
-      <h3 class="eh">Your to-dos right now</h3><ol class="todo" id="todo"></ol>
+      <h3 class="eh">Your to-dos right now</h3><div class="todo" id="todo"></div>
       <h3 class="eh">Shortcuts</h3>
       <div class="links">
         <a class="btn alt" id="lnkSheet" target="_blank" rel="noopener" hidden>Open the Google Sheet</a>
@@ -100,14 +99,6 @@
       <div class="ctl">
         <label class="f" style="min-width:280px">Donation receipt link <em>(optional, goes in the email)</em><input id="receipt" placeholder="https://"></label>
         <button class="btn alt" id="thanks" style="align-self:flex-end;margin-bottom:10px">Email thank-yous</button>
-      </div>
-      <h3 style="margin:10px 0 6px;font:800 18px 'Fraunces';text-transform:uppercase">Discount codes</h3>
-      <table class="codes" id="codes"></table>
-      <div class="ctl" style="margin-top:8px">
-        <label class="f">New code<input id="nCode" placeholder="FRIENDS25" style="text-transform:uppercase"></label>
-        <label class="f">% off<input id="nPct" inputmode="numeric" placeholder="25"></label>
-        <label class="f">Expires <em>(optional)</em><input id="nExp" type="date"></label>
-        <button class="btn" id="addCode" style="align-self:flex-end;margin-bottom:10px">Add code</button>
       </div>
     </div>
     </div>

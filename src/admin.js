@@ -47,12 +47,6 @@ function renderControls() {
   }
   $('#sPwyw').checked = !!s.pwyw; $('#sSug').value = s.suggested ?? ''; $('#sCost').value = s.cost ?? ''; $('#sCharity').value = s.charityName || ''; $('#sCharityUrl').value = s.charityUrl || ''; $('#sCharityEnd').value = s.charityEnd || '';
   $('#sPrice').value = s.price; $('#sShip').value = s.shippingCost; $('#sMaxOpen').value = s.maxOpenOrders; $('#sMaxSt').value = s.maxStickers; $('#sSite').value = s.siteUrl || '';
-  $('#codes').innerHTML = '<tr><th>Code</th><th>% off</th><th>Expires</th><th>Used</th><th>Active</th></tr>' + server.codes.map((c) =>
-    `<tr><td><b>${esc(c.code)}</b></td><td>${c.percent}%</td><td>${esc(c.expires || '—')}</td><td>${c.used}</td><td><input type="checkbox" data-code="${esc(c.code)}" ${c.active ? 'checked' : ''} style="width:auto"></td></tr>`).join('');
-  $('#codes').querySelectorAll('[data-code]').forEach((cb) => (cb.onchange = async () => {
-    const c = server.codes.find((x) => x.code === cb.dataset.code);
-    try { await api('save_code', { code: { ...c, active: cb.checked } }); flashMsg(`${c.code} ${cb.checked ? 'activated' : 'deactivated'}`); await load(); } catch (e) { flashMsg(e.message); cb.checked = !cb.checked; }
-  }));
 }
 $('#openToggle').onchange = async (e) => { try { await api('set_setting', { name: 'ORDERS_OPEN', value: e.target.checked ? 'TRUE' : 'FALSE' }); flashMsg(e.target.checked ? 'Orders are open' : 'New orders paused'); await load(); } catch (x) { flashMsg(x.message); e.target.checked = !e.target.checked; } };
 $('#saveSettings').onclick = async () => {
@@ -82,9 +76,6 @@ $('#thanks').onclick = async () => {
   try { const r = await send(false); flashMsg(`Sent ${r.sent} thank-you emails.`); await load(); }
   catch (e) { if (/already sent/.test(e.message) && confirm(e.message + ' Send them again?')) { try { const r = await send(true); flashMsg(`Sent ${r.sent} thank-you emails.`); await load(); } catch (x) { flashMsg(x.message); } } else flashMsg(e.message); }
 };
-$('#addCode').onclick = async () => {
-  try { await api('save_code', { code: { code: $('#nCode').value, percent: $('#nPct').value, active: true, expires: $('#nExp').value } }); $('#nCode').value = $('#nPct').value = $('#nExp').value = ''; flashMsg('Code saved'); await load(); } catch (e) { flashMsg(e.message); }
-};
 
 const sameCart = (o) => orders.filter((x) => (x.cartId || x.orderId) === (o.cartId || o.orderId));
 const cartTag = (o) => (sameCart(o).length > 1 ? ` <i>(bottle ${o.bottleNo || sameCart(o).indexOf(o) + 1} of ${sameCart(o).length} in ${esc(o.cartId)})</i>` : '');
@@ -96,7 +87,7 @@ function priceText(o) {
 function giftCard(o) {
   const d = document.createElement('div'); d.className = 'oc';
   const link = o.giftToken ? `${location.origin === 'null' ? '' : location.origin}${location.pathname.replace(/[^/]*$/, '')}index.html?gift=${o.giftToken}` : '';
-  d.innerHTML = `<h3>🎁 Gift — waiting on recipient <span class="tag ${esc(String(o.status).replace(/ /g, '-'))}">${esc(o.status)}</span></h3>
+  d.innerHTML = `<h3>🎁 Gift for ${esc(o.recipientName || 'a friend')} — waiting on recipient <span class="tag ${esc(String(o.status).replace(/ /g, '-'))}">${esc(o.status)}</span></h3>
     <small>${esc(o.orderId)}${cartTag(o)} · from ${esc(o.customerName)} (${esc(o.email)})<br>${priceText(o)}<br>Gift shipping already paid. Won't be printed until they enter their stats.</small>`;
   const row = document.createElement('div'); row.className = 'ctl';
   if (link) { const b = document.createElement('button'); b.className = 'btn'; b.style.padding = '6px 12px'; b.textContent = 'Copy gift link'; b.onclick = () => navigator.clipboard.writeText(link).then(() => (b.textContent = 'Copied ✓')); row.appendChild(b); }
@@ -179,7 +170,7 @@ async function setStatus(ids, status, autoSelect = false, received) {
     if (server) { server.openCount = orders.filter((o) => !['Shipped', 'Cancelled'].includes(o.status)).length; renderControls(); }
     if (received !== undefined && received !== '') { const head = orders.find((x) => ids.includes(x.orderId) && x.total !== '') || orders.find((x) => x.orderId === ids[0]); if (head) head.amountReceived = Number(received); }
     if (CFG.orderEndpoint && status === 'Paid') { try { server = await api('admin_state'); renderControls(); } catch (e) {} }
-    renderOrders(); rebuild();
+    renderOrders(); rebuild(); renderOverview();
   } catch (e) { flashMsg(e.message); }
 }
 
@@ -277,11 +268,11 @@ function renderOverview() {
   const pend = cnt('Payment pending') + cnt('Reserved');
   if (pend) now.push(`Check Venmo for ${pend} unpaid bottle${pend === 1 ? '' : 's'}, then press Mark paid or Payment not received (Orders tab).`);
   if (ready >= size) now.push(`${ready} bottles are paid and designed. Order the water bottles, then download the gang sheet (Gang sheet tab).`);
-  else if (ready > 0 || waitingGift || cnt('Payment pending')) soon.push(`${ready} of ${size} bottles are ready for the next gang sheet.`);
   if (waitingGift) soon.push(`Waiting for ${waitingGift} stat${waitingGift === 1 ? '' : 's'}. The reminder emails go out on their own.`);
+  if (ready < size && (ready > 0 || waitingGift || pend)) soon.push(`${ready} of ${size} bottles are ready for the next gang sheet.`);
   if (cnt('On sheet')) soon.push(`${cnt('On sheet')} bottles are on a sheet at the printer. When the stickers arrive, mark them Printed.`);
-  const li = (a) => a.length ? a.map((t) => `<li>${esc(t)}</li>`).join('') : '<li>None</li>';
-  $('#todo').innerHTML = `<li class="grp">➡️ Now</li>${li(now)}<li class="grp">🔜 Soon</li>${li(soon)}`;
+  const li = (a, none) => a.length ? '<ul>' + a.map((t) => `<li>${esc(t)}</li>`).join('') + '</ul>' : none;
+  $('#todo').innerHTML = `<div class="grp">${now.length ? '➡️ Now' : '<span style="color:#1a7f37">✅ Now: None</span>'}</div>${li(now, '')}<div class="grp">🔜 Soon</div>${li(soon, '<p class="sub" style="margin:2px 0">None</p>')}`;
   const ch = (server && server.charity) || {};
   $('#ovCharity').innerHTML = ch.name !== undefined ? `<div><b>${money(ch.raised || 0)}</b><span>to give to ${esc(ch.name || 'charity')}</span></div><div><b>${ch.bottles || 0}</b><span>paid bottles</span></div>` : '';
   let url = ''; try { url = localStorage.getItem('yim_sheet_url') || ''; } catch (e) {}

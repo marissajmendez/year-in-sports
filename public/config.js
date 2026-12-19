@@ -40,7 +40,7 @@ window.BOTTLE_CONFIG = {
   // Fill in the ones you know; blank rows are hidden. ✏️ CONFIRM these match the bottles you actually use.
   specs: [
     { label: "Capacity", value: "20 oz (600 ml)" },
-    { label: "Bottle", value: "YETI Yonder with MagSlider lid, or an equivalent" },
+    { label: "Bottle", value: "YETI Yonder with the attached-cap lid, or an equivalent" },
     { label: "Stickers", value: "Printed transfer stickers, applied by hand" },
     { label: "Size of sticker area", value: "about 9.4\" around × 4.5\" tall" }
   ],

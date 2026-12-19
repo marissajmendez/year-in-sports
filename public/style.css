@@ -388,13 +388,13 @@ body.gift-mode #perk{display:none!important}
 .pricebox .pwyw .sub{margin:0 0 4px}
 .pricebox .bill{border:0;border-radius:0;padding:0;margin:0}
 .pricebox .pwyw:not([hidden])+.bill{margin-top:10px}
-.pricebox .bill:empty{display:none}
+.pricebox .bill:empty{display:none}.bill .ln.yp{align-items:center;border-top:1px dashed var(--line);padding-top:6px}.bill .ln.yp .pwamt{margin:0}.bill .ln.yp small#ypPer{display:block;font-weight:500;color:var(--mut);font-size:12px}
 /* until the live price loads, don't flash the built-in fallback price */
 body.pricing-pending .top .price,body.pricing-pending #priceBox{visibility:hidden}
-.pwyw .pwamt{display:flex;align-items:center;gap:8px;margin:8px 0 6px}
-.pwyw .pwamt .cur{font:600 26px 'Fraunces',Georgia,serif}
-.pwyw .pwamt input{width:6.5em;font:600 24px 'Fraunces',Georgia,serif;padding:8px 10px}
-.pwyw .pwamt small{color:var(--mut);font-size:13px}
+.pwamt{display:flex;align-items:center;gap:8px;margin:8px 0 6px}
+.pwamt .cur{font:600 26px 'Fraunces',Georgia,serif}
+.pwamt input{width:6.5em;font:600 24px 'Fraunces',Georgia,serif;padding:8px 10px}
+.pwamt small{color:var(--mut);font-size:13px}
 .intro .raised{display:inline-block;background:var(--accent-soft);border-radius:14px;padding:10px 14px;font-size:15px;margin:4px 0 12px}
 .intro .raised a{color:inherit}
 .pwyw a{color:inherit}
