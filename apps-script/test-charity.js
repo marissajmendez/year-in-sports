@@ -15,7 +15,7 @@ t('chosen $50 per bottle, 2 bottles ship free (FREE_SHIP_MIN 2) → $100', () =>
 t('below cost is allowed, donation is 0', () => { const r = s.post(order({ email: 'b@example.com', amount: 10 })); assert.equal(r.pricing.total, 10); assert.equal(r.pricing.donation, 0); });
 t('nonsense amounts are clamped ($0 → suggested, huge → $500, cents kept)', () => { assert.equal(s.post(order({ email: 'c@example.com', amount: 0 })).pricing.unit, 35); assert.equal(s.post(order({ email: 'd@example.com', amount: 99999 })).pricing.unit, 500); assert.equal(s.post(order({ email: 'e@example.com', amount: '22.555' })).pricing.unit, 22.56); });
 t('discount codes are ignored', () => { const r = s.post(order({ email: 'f@example.com', amount: 40, code: 'FRIENDS25' })); assert.equal(r.ok, true); assert.equal(r.pricing.total, 40); });
-t('email shows your price and the charity share', () => { const m = s.mails.find((x) => x.to === 'jo@example.com'); assert.ok(/your price/.test(m.body)); assert.ok(/Goes to Gazelle Foundation: \$17\.00/.test(m.body)); assert.ok(/Year in Motion/.test(m.subject)); });
+t('email shows your price and the charity share', () => { const m = s.mails.find((x) => x.to === 'jo@example.com'); assert.ok(/Goes to Gazelle Foundation: \$17\.00/.test(m.body)); assert.ok(/Year in Motion water bottle/.test(m.subject)); });
 
 console.log('Charity tally');
 s = pin(create());
@@ -36,13 +36,13 @@ console.log('Thank-you emails');
 t('needs the admin key', () => assert.equal(s.post({ action: 'charity_thanks', key: 'nope' }).ok, false));
 t('one email per paid buyer with the total and receipt link; unpaid buyers skipped', () => {
   const before = s.mails.length, r = s.post({ action: 'charity_thanks', key: K, receipt: 'https://example.org/receipt' }); assert.equal(r.ok, true, r.error); assert.equal(r.sent, 2);
-  const m = s.mails.slice(before); assert.deepEqual(m.map((x) => x.to).sort(), ['p1@example.com', 'p2@example.com']); assert.ok(/raised \$46/.test(m[0].subject)); assert.ok(/example\.org\/receipt/.test(m[0].body));
+  const m = s.mails.slice(before); assert.deepEqual(m.map((x) => x.to).sort(), ['p1@example.com', 'p2@example.com']); assert.ok(/helped raise \$46/.test(m[0].subject)); assert.ok(/example\.org\/receipt/.test(m[0].body));
 });
 t('refuses to send twice unless asked again', () => { const r = s.post({ action: 'charity_thanks', key: K }); assert.equal(r.ok, false); assert.equal(r.already, true); });
 t('non-https receipt links are dropped', () => { const before = s.mails.length; s.post({ action: 'charity_thanks', key: K, again: true, receipt: 'javascript:alert(1)' }); assert.ok(!/javascript/.test(s.mails.slice(before).map((m) => m.body).join(''))); });
 
 console.log('Emails');
-t('order email explains the chosen price and charity share', () => { const s4 = pin(create()); s4.post(order({ email: 'em@example.com', amount: 50 })); const m = s4.mails.find((x) => x.to === 'em@example.com'); assert.ok(/You chose \$50\.00 per bottle\. Each bottle costs \$18\.00 to make, so \$32\.00 of your order goes to Gazelle Foundation/.test(m.body), m.body); const own = s4.mails.find((x) => x.to === 'owner@example.com'); assert.ok(/Their price: \$50\.00/.test(own.body)); });
+t('order email: Venmo link with amount and order note, charity share, minimum on the owner alert', () => { const s4 = pin(create()); s4.post(order({ email: 'em@example.com', amount: 50 })); const m = s4.mails.find((x) => x.to === 'em@example.com'); assert.ok(/venmo\.com\/marissajmendez\?txn=pay&amount=50\.00&note=YIM-1001/.test(m.body), m.body); assert.ok(/Goes to Gazelle Foundation: \$32\.00/.test(m.body)); assert.ok(/YIM-1001/.test(m.subject) === false && /Year in Motion water bottle: 👉 pay via Venmo/.test(m.subject)); const own = s4.mails.find((x) => x.to === 'owner@example.com'); assert.ok(/Order 1 bottle on Amazon/.test(own.body)); assert.ok(/at least \$18\.00 with YIM-1001/.test(own.body)); assert.ok(/Gang sheet: 0 of 3 bottles ready/.test(own.body)); assert.ok(/admin\.html/.test(own.body)); });
 t('payment-received email states the charity share from the amount received', () => {
   const s5 = pin(create()); s5.props.SWEEP_START = '2000-01-01'; const r = s5.post(order({ email: 'pd@example.com', amount: 35 })); s5.post({ action: 'status', key: K, orderIds: [r.orderId], status: 'Paid', received: 60 });
   s5.run('notifySweep_()'); const m = s5.mails.find((x) => x.to === 'pd@example.com' && /production/.test(x.subject)); assert.ok(m, 'no paid email'); assert.ok(/\$42\.00 of your payment goes to Gazelle Foundation/.test(m.body), m.body);
@@ -59,4 +59,6 @@ t('email_overview returns templates and the log, newest first', () => { const r 
 t('Paid at cost: received = $18 per bottle gives no donation', () => { paid(s, e1.orderId, 18); assert.equal(s.get({ action: 'config' }).charity.raised, 0); });
 
 t('a duplicate Settings row cannot undo a change (every copy is updated)', () => { const d = create(); d.sheets.Settings = d.sheets.Settings || null; d.get({ action: 'config' }); d.sheets.Settings.rows.push(['CHARITY_NAME', 'Back on My Feet', '']); d.post({ action: 'set_setting', key: K, name: 'CHARITY_NAME', value: 'Gazelle Foundation' }); assert.equal(d.get({ action: 'config' }).charity.name, 'Gazelle Foundation'); });
+t('unpaid orders get a Venmo reminder after a day, once; paid ones do not', () => { const d = pin(create()); d.props.SWEEP_START = '2000-01-01'; const r = d.post(order({ email: 'late@example.com', amount: 40 })); d.run('notifySweep_()'); assert.equal(d.mails.filter((x) => /payment still needed/.test(x.subject)).length, 0); d.sheets.Orders.rows[1][1] = new Date(Date.now() - 2 * 86400000).toISOString(); d.run('notifySweep_()'); d.run('notifySweep_()'); const rem = d.mails.filter((x) => /payment still needed/.test(x.subject)); assert.equal(rem.length, 1); assert.ok(/venmo\.com/.test(rem[0].body)); });
+t('printer-ready alert once SHEET_SIZE bottles are paid, not repeated', () => { const d = pin(create()); d.props.SWEEP_START = '2000-01-01'; for (let i = 0; i < 3; i++) { const r = d.post(order({ email: 'rd' + i + '@example.com', amount: 30 })); paid(d, r.orderId, 30); } d.run('notifySweep_()'); d.run('notifySweep_()'); const al = d.mails.filter((x) => /Ready for the printer/.test(x.subject)); assert.equal(al.length, 1); assert.ok(/admin\.html/.test(al[0].body)); });
 console.log(`\n${pass} passed`);

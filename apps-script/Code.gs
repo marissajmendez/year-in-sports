@@ -31,7 +31,8 @@ var DEFAULTS = [
   ['BONUS_MIN', 0, 'Reserve mode: optional bonus when an order has this many bottles. 0 = off'],
   ['BONUS_TEXT', '', 'Reserve mode: what the bonus is'],
   ['RESERVE_ETA', 'December 10', 'Reserve mode: when Strava\'s Year in Sport is expected, shown in emails'],
-  ['CONTACT_PHONE', '', 'Shown in emails so customers can text questions (blank = hidden)'],
+  ['CONTACT_PHONE', '916-317-1359', 'Shown in emails so customers can text questions (blank = hidden)'],
+  ['SHEET_SIZE', 3, 'Bottles per gang sheet. You get a "ready for the printer" email once this many are paid with stats in (3 or 4 fit one 22 x 6 inch sheet)'],
   ['PAY_WHAT_YOU_WANT', 'TRUE', 'TRUE = buyers choose their own price per bottle (PRICE and discount codes are not used)'],
   ['SUGGESTED_PRICE', 45, 'Pay what you want: the amount filled in for each bottle, USD'],
   ['COST_PER_BOTTLE', 25, 'Your cost per bottle (YETI bottle + stickers; packaging comes out of the shipping charge), shown to buyers. Anything above it goes to the charity'],
@@ -91,7 +92,7 @@ function getSettings_() {
   return {
     price: Number(out.PRICE), listPrice: Number(out.LIST_PRICE) || 0, shippingCost: Number(out.SHIPPING_COST), open: truthy_(out.ORDERS_OPEN),
     closedMessage: String(out.CLOSED_MESSAGE), maxOpenOrders: Number(out.MAX_OPEN_ORDERS) || 0, maxStickers: Number(out.MAX_STICKERS) || 14,
-    siteUrl: String(out.SITE_URL || '').trim(), reserveEta: String(out.RESERVE_ETA || '').trim(), contactPhone: String(out.CONTACT_PHONE || '').trim(),
+    siteUrl: String(out.SITE_URL || '').trim() || SITE_FALLBACK, sheetSize: Math.max(1, Number(out.SHEET_SIZE) || 3), reserveEta: String(out.RESERVE_ETA || '').trim(), contactPhone: String(out.CONTACT_PHONE || '').trim() || '916-317-1359',
     reserve: truthy_(out.RESERVE_MODE), reservePrice: Number(out.RESERVE_PRICE) || Number(out.PRICE), reserveFull: Number(out.RESERVE_FULL_PRICE) || Number(out.PRICE), reserveDeadline: dateText_(out.RESERVE_DEADLINE),
     pricePoints: String(out.RESERVE_PRICE_POINTS || '').split(',').map(function (x) { return Number(String(x).trim()); }).filter(function (x) { return x > 0; }),
     freeShipMin: Number(out.FREE_SHIP_MIN) || 0, bonusMin: Number(out.BONUS_MIN) || 0, bonusText: String(out.BONUS_TEXT || '').trim(),
@@ -140,6 +141,7 @@ function priceOrder_(settings, codeRes, shippingId, nOwn, nGift, nGiftShip, amou
 }
 /* ---------- charity: everything above cost on paid orders goes to the charity ---------- */
 function charityOn_(s) { return !!s.charityName && (!s.charityEnd || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd') <= s.charityEnd); }
+var SITE_FALLBACK = 'https://yearinmotion.marissajmendez.com/', VENMO = 'marissajmendez';
 var UNPAID = ['Reserved', 'Payment pending', 'Cancelled'];
 // One entry per paid order (cart) placed on or before CHARITY_END: received − shipping − cost × bottles.
 function charityTally_(settings) {
@@ -179,7 +181,7 @@ function charityThanks_(body) {
   t.carts.forEach(function (c) {
     var to = String(c.email || '').toLowerCase(); if (!to || seen[to]) return; seen[to] = 1;
     try {
-      mail_(to, '💛 Together we raised ' + total + ' for ' + s.charityName,
+      mail_(to, '💛 Your Year in Motion water bottle helped raise ' + total + ' for ' + s.charityName,
         'Hi ' + firstName_(c.name) + ',\n\nThank you for ordering a Year in Motion bottle. Everything above the $' + s.cost + ' cost of materials went to ' + s.charityName + ', and together ' + t.bottles + ' bottle' + (t.bottles === 1 ? '' : 's') + ' raised ' + total + '.' +
         (receipt ? '\n\nHere is the donation receipt: ' + receipt : '') +
         '\n\nThank you for being part of it, and for every mile this year.\n\nMarissa');
@@ -255,33 +257,35 @@ function esc_(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')
 function mail_(to, subject, text, images) {
   var inline = {}, used = {}, html = '', list = false;
   function imgTag(i) { var im = (images || [])[i]; if (!im) return ''; inline['b' + i] = im.blob; used[i] = 1; return '<img src="cid:b' + i + '" style="display:block;max-width:100%;width:560px;border:1px solid #ddd;border-radius:8px;margin:8px 0" alt="Mockup">'; }
+  function fmt(t) { return esc_(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g, '<a href="$1" style="color:#0b5cad">$1</a>'); }
   String(text).split('\n').forEach(function (ln) {
     var m;
-    if ((m = /^- (.*)$/.exec(ln))) { if (!list) { html += '<ul style="margin:0 0 14px;padding-left:22px">'; list = true; } html += '<li style="margin:0 0 4px">' + esc_(m[1]) + '</li>'; return; }
+    if ((m = /^( {2})?- (.*)$/.exec(ln))) { if (!list) { html += '<ul style="margin:0 0 14px;padding-left:22px">'; list = true; } html += '<li style="margin:0 0 4px' + (m[1] ? ';margin-left:20px;list-style:circle' : '') + '">' + fmt(m[2]) + '</li>'; return; }
     if (list) { html += '</ul>'; list = false; }
-    if ((m = /^## (.*)$/.exec(ln))) html += '<h3 style="margin:18px 0 6px;font-size:16px">' + esc_(m[1]) + '</h3>';
+    if ((m = /^## (.*)$/.exec(ln))) html += '<h3 style="margin:20px 0 6px;font-size:17px">' + fmt(m[1]) + '</h3>';
     else if ((m = /^\[\[img (\d+)\]\]$/.exec(ln))) html += imgTag(Number(m[1]));
-    else if (ln.trim() !== '') html += '<p style="margin:0 0 12px">' + esc_(ln) + '</p>';
+    else if ((m = /^\[\[btn (.*)\|(https?:[^\]]+)\]\]$/.exec(ln))) html += '<p style="margin:6px 0 14px"><a href="' + esc_(m[2]) + '" style="display:inline-block;background:#1a1a1a;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:10px">' + esc_(m[1]) + '</a></p>';
+    else if (ln.trim() !== '') html += '<p style="margin:0 0 10px">' + fmt(ln) + '</p>';
   });
   if (list) html += '</ul>';
   (images || []).forEach(function (im, i) { if (!used[i]) html += '<p style="margin:14px 0 4px"><b>' + esc_(im.label) + '</b></p>' + imgTag(i); });
-  var plain = String(text).replace(/^\[\[img \d+\]\]\n?/gm, '').replace(/^## /gm, '').replace(/^- /gm, '• ');
-  var opts = { to: to, subject: subject, body: plain, htmlBody: '<div style="font:15px/1.5 Arial,sans-serif;color:#222;max-width:600px">' + html + '</div>' };
+  var plain = String(text).replace(/^\[\[img \d+\]\]\n?/gm, '').replace(/^\[\[btn (.*)\|(https?:[^\]]+)\]\]$/gm, '$1: $2').replace(/\*\*/g, '').replace(/^## /gm, '').replace(/^  - /gm, '     ◦ ').replace(/^- /gm, '• ');
+  var opts = { to: to, subject: subject, body: plain, htmlBody: '<div style="font:16px/1.5 Arial,sans-serif;color:#222;max-width:600px">' + html + '</div>' };
   if (images && images.length) opts.inlineImages = inline;
   try { MailApp.sendEmail(opts); } catch (err) { logMail_(to, subject, text, 'Failed'); throw err; }
   logMail_(to, subject, text, 'Sent');
 }
 // One row per email in the "Emails" tab, so the admin page can show what went out. Never blocks sending.
 function mailType_(subject) {
-  var t = String(subject), map = [[/Together we raised/, 'Charity thank-you'], [/on the list/, 'Reservation'], [/Complete your payment|Gift set up/, 'Order confirmation'], [/sent you a gift/, 'Gift invite'],
-    [/New RESERVATION|New order|Gift designed/, 'Alert to you'], [/Stats received/, 'Gift stats received'], [/added their stats/, 'Giver update'], [/Bottle in production/, 'Payment received'], [/has shipped/, 'Shipped'],
+  var t = String(subject), map = [[/helped raise/, 'Charity thank-you'], [/on the list/, 'Reservation'], [/pay via Venmo|gift set up/, 'Order confirmation'], [/payment still needed/, 'Payment reminder'], [/sent you a Year in Motion/, 'Gift invite'],
+    [/New Year in Motion order|New RESERVATION|Gift designed|Ready for the printer/, 'Alert to you'], [/stats received/, 'Gift stats received'], [/added their stats/, 'Giver update'], [/payment received/, 'Payment received'], [/has shipped/, 'Shipped'],
     [/Last nudge/, 'Gift reminder (day 4)'], [/waiting for you/, 'Gift reminder (day 2)'], [/hasn't opened/, 'Giver nudge (day 5)']];
   for (var i = 0; i < map.length; i++) if (map[i][0].test(t)) return map[i][1];
   return 'Other';
 }
 function logMail_(to, subject, text, status) {
   try {
-    var sh = sheet_(EMAILS, ['Sent', 'To', 'Subject', 'Type', 'Order', 'Status']), m = /YS-\d+(?:-\d+)?/.exec(String(subject) + ' ' + String(text));
+    var sh = sheet_(EMAILS, ['Sent', 'To', 'Subject', 'Type', 'Order', 'Status']), m = /(?:YS|YIM)-\d+(?:-\d+)?/.exec(String(subject) + ' ' + String(text));
     sh.appendRow([new Date().toISOString(), String(to), String(subject), mailType_(subject), m ? m[0] : '', status]);
   } catch (e) {}
 }
@@ -299,7 +303,26 @@ function newToken_() { return String(Utilities.getUuid()).replace(/-/g, ''); }
 function blankRow_() { var r = []; for (var i = 0; i < HEADERS.length; i++) r.push(''); return r; }
 function firstName_(n) { return String(n || '').trim().split(/\s+/)[0] || 'A friend'; }
 function giftLink_(settings, token, forName, hand) { return settings.siteUrl ? settings.siteUrl.replace(/[?#].*$/, '') + (/\/$/.test(settings.siteUrl.replace(/[?#].*$/, '')) ? '' : '/') + '?gift=' + token + (forName ? '&for=' + encodeURIComponent(forName) : '') + (hand ? '&hand=1' : '') : ''; }
-function signoff_(settings) { return (settings.contactPhone ? 'Questions? Reply to this email or text ' + settings.contactPhone + '.' : 'Questions? Reply to this email.') + '\n\nMarissa'; }
+function signoff_(settings) { return (settings.contactPhone ? 'Questions? Reply to this email or text ' + settings.contactPhone + '.' : 'Questions? Reply to this email.') + '\n\nMarissa' + (settings.contactPhone ? '\n' + settings.contactPhone : ''); }
+function venmoLink_(total, cartId) { return 'https://venmo.com/' + VENMO + '?txn=pay&amount=' + Number(total).toFixed(2) + '&note=' + encodeURIComponent(cartId + ' Year in Motion'); }
+function siteBase_(settings) { return String(settings.siteUrl || SITE_FALLBACK).replace(/[?#].*$/, '').replace(/\/?$/, '/'); }
+function adminLink_(settings) { return siteBase_(settings) + 'admin.html'; }
+// Where the bottles stand: ready = paid with stats in and not on a sheet yet.
+function readiness_(settings) {
+  var o = readOrders_().filter(function (x) { return x.status !== 'Cancelled'; }), r = { ready: [], unpaid: 0, noStats: 0 };
+  o.forEach(function (x) {
+    var hasDesign = !!x.design, paid = PAID_SET.indexOf(x.status) >= 0;
+    if (!hasDesign) { r.noStats++; return; }
+    if (x.status === 'Paid') r.ready.push(x.orderId); else if (!paid) r.unpaid++;
+  });
+  r.size = settings.sheetSize; r.enough = r.ready.length >= settings.sheetSize;
+  return r;
+}
+function readyLine_(settings) {
+  var r = readiness_(settings);
+  return r.enough ? '✅ ' + r.ready.length + ' bottles are paid with stats in. Enough for a sheet (' + r.size + '). Open the gang sheet: ' + adminLink_(settings)
+    : '⏳ ' + r.ready.length + ' of ' + r.size + ' bottles ready for the printer (paid, stats in). Still waiting on: ' + r.unpaid + ' payment' + (r.unpaid === 1 ? '' : 's') + ', ' + r.noStats + ' set' + (r.noStats === 1 ? '' : 's') + ' of stats.';
+}
 var HAND = 'Hand-delivered by giver';
 
 function createOrder_(o) {
@@ -357,7 +380,7 @@ function createOrder_(o) {
   var cartId, tokens = [], ids = [];
   try {
     var props = PropertiesService.getScriptProperties();
-    var seq = Number(props.getProperty('ORDER_SEQ') || 1000) + 1; props.setProperty('ORDER_SEQ', String(seq)); cartId = 'YS-' + seq;
+    var seq = Number(props.getProperty('ORDER_SEQ') || 1000) + 1; props.setProperty('ORDER_SEQ', String(seq)); cartId = 'YIM-' + seq;
     var sh = sheet_(ORDERS, HEADERS), now = new Date().toISOString(), k = 0, total = nOwn + nGift;
     function put(row, id, kind, first) {
       var r = blankRow_();
@@ -410,40 +433,47 @@ function createOrder_(o) {
         (links.length ? '\n\n## Gift links\n' + bullets_(links.join('\n')) : '') +
         '\n\n## Questions or comments?\n💬 ' + ask, pics);
     } else {
-      var first = firstName_(name), payTo = payMethod === 'venmo' ? '@marissajmendez on Venmo' : 'Marissa via ' + payMethod;
-      var subj = nOwn > 0 ? first + "'s Year in Motion: ➡️ Complete your payment via Venmo" : (friends[0].name || first) + "'s Year in Motion: 🎁 Gift set up " + cartId;
-      var perBottle2 = bottles.map(function (b, i) {
-        return '## Bottle ' + (i + 1) + ' · ' + b.name + '\n' + bullets_(describe_(b.design).split('\n').map(nice_).join('\n')) +
-          (pics[i] ? '\n[[img ' + i + ']]\nThis is a mockup based on your design. Your actual bottle will vary slightly.' : '');
-      }).join('\n\n');
-      var giftBlock = friends.map(function (f, i) {
-        var how = f.hand ? "You'll hand-deliver it." : 'It ships to them.';
-        return '## Gift for ' + f.name + '\n' + (giftMsg ? f.name + ' is going to love this. Here is the note you added to their invite: "' + giftMsg + '"\n' : '') +
-          (f.email ? f.name + ' gets a link by email to add their stats. ' + how + ' Nothing more for you to do.' : 'Text ' + f.name + ' this link to add their stats: ' + (links[i] ? links[i].replace(/^Gift \d+: /, '') : '') + '\n' + how);
-      }).join('\n\n');
+      var first = firstName_(name), site = siteBase_(settings), vlink = venmoLink_(p.total, cartId);
+      var subj = nOwn > 0 ? first + "'s Year in Motion water bottle: 👉 pay via Venmo" : (friends[0].name || first) + "'s Year in Motion water bottle: 🎁 gift set up " + cartId;
+      var bottleSubs = bottles.map(function (b, i) { return '  - Bottle ' + (i + 1) + ': ' + b.name + ' (' + b.count + ' stickers)'; }).join('\n');
+      var giftSubs = friends.map(function (f) { return '  - Gift for ' + f.name + (f.email ? '. They get a link by email to add their stats.' : '. Text them the link below.') + (f.hand ? ' You hand-deliver it.' : ' It ships to them.'); }).join('\n');
+      var giftTexts = friends.map(function (f, i) { return f.email ? '' : '\n\nText ' + f.name + ' this link to add their stats: ' + (links[i] ? links[i].replace(/^Gift \d+: /, '') : ''); }).join('');
+      var payBlock = p.total > 0 ? '## 👉 Action needed: pay on Venmo\n**Amount:** $' + p.total.toFixed(2) + '\n**Send to:** @' + VENMO + '\n**Note:** ' + cartId + '\n[[btn Pay $' + p.total.toFixed(2) + ' on Venmo|' + vlink + ']]\nAlready sent it? Perfect, nothing more to do. Your ' + (p.count > 1 ? 'order' : 'bottle') + ' goes into production when the payment shows up, and ships in less than 3 weeks.' : '';
+      var orderLines = [
+        '- **' + (p.count > 1 ? 'Bottles' : 'Bottle') + ':** ' + (p.count > 1 ? p.count + ' × $' + p.unit.toFixed(2) + ' = $' + p.original.toFixed(2) : '$' + p.original.toFixed(2)) + (p.discount ? ' (−$' + p.discount.toFixed(2) + ' with ' + p.code + ')' : ''),
+        bottleSubs, giftSubs,
+        '- **Shipping:** ' + (p.shipping ? '$' + p.shipping.toFixed(2) : 'free'),
+        '- **Total:** $' + p.total.toFixed(2),
+        p.donation ? '- **💛 Goes to ' + settings.charityName + ':** $' + p.donation.toFixed(2) + ' (everything above the $' + settings.cost.toFixed(2) + ' cost to make each bottle)' : ''
+      ].filter(Boolean).join('\n');
       mail_(email, subj,
-        'Thanks, ' + first + '!' + (nOwn > 0 ? '\n\nYour order is in.' : '') +
-        '\n\nTo start your ' + (p.count > 1 ? 'order' : 'bottle') + ', send $' + p.total.toFixed(2) + ' to ' + payTo + ' and put ' + cartId + ' in the note. Your bottle starts once payment arrives, and ships about 3 weeks later.' +
-        (p.pwyw ? '\n\nYou chose $' + p.unit.toFixed(2) + ' per bottle. Each bottle costs $' + settings.cost.toFixed(2) + ' to make' + (p.donation ? ', so $' + p.donation.toFixed(2) + ' of your order goes to ' + settings.charityName + '. Thank you!' : '. Thank you!') +
-          (p.donation ? ' If you would like to give a different amount, just send that amount instead, and the donation will follow.' : '') : '') +
-        '\n\n## Your order\n' + bullets_(priceLines) + (perBottle2 ? '\n\n' + perBottle2 : '') + (giftBlock ? '\n\n' + giftBlock : '') +
-        '\n\nEvery bottle is personalized, so returns aren\'t accepted. Cancel any time before you pay, or within 24 hours of paying if your bottle hasn\'t been printed. If a bottle arrives damaged or a sticker is wrong, send a photo within 14 days and it will be replaced or fixed.' +
+        'Thanks, ' + first + '! Your Year in Motion water bottle order is in.' +
+        (payBlock ? '\n\n' + payBlock : '') +
+        '\n\n## Your order ' + cartId + '\n' + orderLines + giftTexts +
+        '\n\n## Need to cancel?\nReply to this email before it is printed.' + (settings.siteUrl ? ' Full policy: ' + site + '#policy' : '') +
         '\n\n' + signoff_(settings), pics);
       friends.forEach(function (f, i) {   // invite each friend automatically; phone-only friends are on the gifter's email and the alert to Marissa
         if (!f.email || !tokens[i]) return;
         var lnk = giftLink_(settings, tokens[i].token, f.name, f.hand);
         if (!lnk) return;
         try {
-          mail_(f.email, f.name + "'s Year in Motion: 🎁 " + first + ' sent you a gift',
+          mail_(f.email, '🎁 ' + first + ' sent you a Year in Motion water bottle',
             first + ' sent you a custom Year in Motion water bottle.' + (giftMsg ? '\n\n"' + giftMsg + '"' : '') +
-            '\n\nOpen your gift: ' + lnk + '\n\nAdd your name, stats and races, watch the bottle come together, then save. It takes about 5 minutes.\n\n' + signoff_(settings));
+            '\n\n## 👉 Action needed: add your stats\n[[btn Open your gift|' + lnk + ']]\nAdd your name, stats and races, watch the bottle come together, then save. It takes less than 5 minutes, and your bottle ships in less than 3 weeks.' +
+            (settings.charityName && charityOn_(settings) ? '\n\n💛 P.S. Your bottle comes with a donation to the ' + settings.charityName + ', made in your name.' : '') +
+            '\n\n' + signoff_(settings));
         } catch (e2) {}
       });
     }
   } catch (e) {}
   try {
-    mail_(Session.getEffectiveUser().getEmail(), (settings.reserve ? 'New RESERVATION ' : '🛒 New order ') + cartId + ' — ' + p.count + ' bottle' + (p.count === 1 ? '' : 's') + ' ($' + p.total.toFixed(2) + ')',
-      name + ' <' + email + '> ' + (settings.reserve ? 'reserved' : 'ordered') + '. Status: ' + statusNow + '.' + (settings.reserve && Number(o.pricePoint) ? ' Would pay: $' + Number(o.pricePoint) + '.' : '') + (p.pwyw ? ' Their price: $' + p.unit.toFixed(2) + ' per bottle. When the Venmo arrives, type the amount next to Mark paid.' : '') + '\n' + priceLines + '\n\n' + summary + (friends.filter(function (f) { return !f.email; }).length ? '\n\nPHONE-ONLY GIFTS (text them their link):\n' + friends.map(function (f, i) { return f.email ? '' : f.name + ' ' + f.phone + ' → ' + (links[i] || '').replace(/^Gift \d+: /, ''); }).filter(Boolean).join('\n') : ''), pics);
+    var nB = p.count, minOk = money_(settings.cost * nB + p.shipping), phoneOnly = friends.filter(function (f) { return !f.email; }).length;
+    mail_(Session.getEffectiveUser().getEmail(), (settings.reserve ? 'New RESERVATION ' : '🛒 New Year in Motion order ') + cartId + ' — ' + nB + ' bottle' + (nB === 1 ? '' : 's'),
+      '**' + name + '** (' + email + ') ' + (settings.reserve ? 'reserved' : 'ordered') + ' ' + nB + ' bottle' + (nB === 1 ? '' : 's') + '.' +
+      (settings.reserve ? '' : '\n\n## 👉 Your to-do\n- **Order ' + nB + ' bottle' + (nB === 1 ? '' : 's') + '** on Amazon.\n- **Check Venmo** for at least $' + minOk.toFixed(2) + ' with ' + cartId + ' in the note. Then press Mark paid in admin.\n- **Gang sheet:** ' + readyLine_(settings).replace(/^[✅⏳] /, '')) +
+      '\n\n## Stats' + '\n- ' + (nOwn ? nOwn + ' bottle' + (nOwn === 1 ? '' : 's') + ': stats are in' : '') + (nOwn && nGift ? '\n- ' : '') + (nGift ? nGift + ' gift' + (nGift === 1 ? '' : 's') + ': waiting on ' + friends.map(function (f) { return f.name || 'a friend'; }).join(', ') : '') +
+      (phoneOnly ? '\n\n## 👉 Text these links\n' + friends.map(function (f, i) { return f.email ? '' : '- ' + f.name + ' ' + f.phone + ': ' + (links[i] || '').replace(/^Gift \d+: /, ''); }).filter(Boolean).join('\n') : '') +
+      '\n\nAdmin: ' + adminLink_(settings), pics);
   } catch (e) {}
   return { ok: true, orderId: cartId, orderIds: ids, status: statusNow, reserve: !!settings.reserve, pricing: p, summary: summary, gifts: tokens, emailed: true };
 }
@@ -499,12 +529,13 @@ function redeemGift_(o) {
   var summary = describe_(design), gFirst = firstName_(name), giverFirst = firstName_(giver);
   var bottleLines = bullets_(summary.split('\n').map(nice_).join('\n'));
   try {
-    mail_(email, gFirst + "'s Year in Motion: " + (hand ? '✅' : '🚚') + ' Stats received',
-      'Thanks, ' + gFirst + '!\n\n' + (hand ? 'Your stats are in, and your bottle is in production.\n\n' + giverFirst + ' will hand-deliver it to you. No shipping, nothing to pay.' : 'Your stats and address are in, and your bottle is in production.\n\nIt ships in about 3 weeks, and you will get an email with tracking when it does.') +
-      '\n\n## Your bottle\n' + bottleLines + (hand ? '' : '\n- Shipping to: ' + address) + '\n\nThis is a mockup based on your design. Your actual bottle will vary slightly.\n\n' + signoff_(settings));
+    mail_(email, gFirst + "'s Year in Motion water bottle: " + (hand ? '✅' : '🚚') + ' stats received',
+      'Thanks, ' + gFirst + '! Your stats are in, and your bottle is in production.' +
+      '\n\n## What happens next\n' + (hand ? '- ' + giverFirst + ' will hand-deliver your bottle. No shipping, nothing to pay.' : '- Your bottle ships to the address below in less than 3 weeks.\n- You will get an email with tracking when it does.') +
+      '\n\n## Your bottle\n' + bottleLines + (hand ? '' : '\n- **Shipping to:** ' + address) + '\n\n' + signoff_(settings));
   } catch (e) {}
-  try { mail_(giverEmail, '🎉 ' + gFirst + ' added their stats: ' + orderId, gFirst + ' just entered their stats for the bottle you gave them. Nothing more for you to do!\n\nMarissa'); } catch (e) {}
-  try { mail_(Session.getEffectiveUser().getEmail(), '🎁 Gift designed: ' + orderId + ' (' + bottleName + ')', name + ' <' + email + '> designed the gift from ' + giver + ' (order ' + cartId + ', ' + (hand ? 'hand-delivered' : 'ships to ' + address) + ').\n\n' + summary); } catch (e) {}
+  try { mail_(giverEmail, '🎉 ' + gFirst + ' added their stats for your Year in Motion water bottle gift', gFirst + ' just entered their stats for the bottle you gave them. Nothing more for you to do!\n\n' + signoff_(settings)); } catch (e) {}
+  try { mail_(Session.getEffectiveUser().getEmail(), '🎁 Gift designed: ' + orderId + ' (' + bottleName + ')', '**' + name + '** (' + email + ') added their stats for the gift from ' + giver + ' (order ' + cartId + ', ' + (hand ? 'hand-delivered' : 'ships to ' + address) + ').\n\n## Printer check\n- ' + readyLine_(settings) + '\n\nAdmin: ' + adminLink_(settings) + '\n\n' + summary); } catch (e) {}
   return { ok: true, orderId: orderId, summary: summary };
 }
 
@@ -563,21 +594,22 @@ function saveCode_(c) {
 /* ---------- admin: email templates, what is scheduled, what went out ---------- */
 function emailTemplates_(s) {
   var cost = '$' + (s.cost || 0).toFixed(2), ch = s.charityName || 'the charity', sig = signoff_(s);
-  var pay = 'Thanks, [First]!\n\nYour order is in.\n\nTo start your bottle, send $[total] to @marissajmendez on Venmo and put [order number] in the note. Your bottle starts once payment arrives, and ships about 3 weeks later.' +
-    (s.pwyw ? '\n\nYou chose $[price] per bottle. Each bottle costs ' + cost + ' to make, so $[donation] of your order goes to ' + ch + '. Thank you! If you would like to give a different amount, just send that amount instead, and the donation will follow.' : '') +
-    '\n\n## Your order\n- Bottle, shipping and total\n- Your design, with a mockup picture\n\nEvery bottle is personalized, so returns aren\'t accepted. Cancel any time before you pay, or within 24 hours of paying if your bottle hasn\'t been printed.\n\n' + sig;
+  var pay = '## 👉 Action needed: pay on Venmo\n**Amount:** $[total]\n**Send to:** @' + VENMO + '\n**Note:** [order number]\n[Pay on Venmo button]\nAlready sent it? Perfect, nothing more to do. Your order goes into production when the payment shows up, and ships in less than 3 weeks.';
   return [
-    { id: 'order', name: 'Order confirmation', to: 'The buyer', when: 'Right after they place an order', subject: '[First]\'s Year in Motion: ➡️ Complete your payment via Venmo', body: pay },
-    { id: 'invite', name: 'Gift invite', to: 'The friend receiving a gift (if you gave an email)', when: 'Right after the giver orders', subject: '[Friend]\'s Year in Motion: 🎁 [Giver] sent you a gift', body: '[Giver] sent you a custom Year in Motion water bottle.\n\n"[Their note, if any]"\n\nOpen your gift: [private link]\n\nAdd your name, stats and races, watch the bottle come together, then save. It takes about 5 minutes.\n\n' + sig },
-    { id: 'alert', name: 'New order alert', to: 'You', when: 'Right after an order', subject: '🛒 New order [order number] — [n] bottles ($[total])', body: '[Name] <[email]> ordered. Status: Payment pending. Their price: $[price] per bottle. When the Venmo arrives, type the amount next to Mark paid.\n\n[price lines and sticker list]' },
-    { id: 'stats', name: 'Gift stats received', to: 'The friend', when: 'When they save their stats', subject: '[Friend]\'s Year in Motion: ✅ Stats received', body: 'Thanks, [Friend]!\n\nYour stats are in, and your bottle is in production. [Giver] will hand-deliver it to you. No shipping, nothing to pay. (Shipped gifts say it ships in about 3 weeks and ask for the address.)\n\n## Your bottle\n- [stickers]\n\nThis is a mockup based on your design. Your actual bottle will vary slightly.\n\n' + sig },
-    { id: 'giver', name: 'Giver update', to: 'The giver', when: 'When their friend saves stats', subject: '🎉 [Friend] added their stats: [order number]', body: '[Friend] just entered their stats for the bottle you gave them. Nothing more for you to do!\n\nMarissa' },
-    { id: 'r2', name: 'Gift reminder, day 2', to: 'The friend', when: '2 days after the gift was set up, if stats are still missing', subject: '⏰ [Giver]\'s gift is waiting for you', body: 'Hi [Friend], a quick nudge: [Giver] sent you a custom Year in Motion water bottle, and it\'s waiting for your stats.\n\nOpen your gift: [private link]\n\nIt takes about 5 minutes.\n\n' + sig },
-    { id: 'r4', name: 'Gift last nudge, day 4', to: 'The friend', when: '4 days after, if stats are still missing', subject: '🎁 Last nudge: add your stats for [Giver]\'s gift', body: '[Friend], your bottle can\'t be made until your stats are in. Open your gift: [private link]\n\n' + sig },
-    { id: 'g5', name: 'Giver nudge, day 5', to: 'The giver', when: '5 days after, if their friend still hasn\'t added stats', subject: '👋 [Friend] hasn\'t opened their gift yet [order number]', body: '[Friend] hasn\'t added their stats yet. A quick text from you may help. Their link: [private link]\n\nMarissa' },
-    { id: 'paid', name: 'Payment received', to: 'The buyer', when: 'Within 10 minutes of you marking the order Paid', subject: '[First]\'s Year in Motion: 🫟 Bottle in production', body: 'Thanks, [First]!\n\nPayment received, and your bottle is in production.\n\nIt ships in about 3 weeks, and you will get an email with tracking when it does.' + (s.pwyw && s.charityName ? '\n\n💛 $[share] of your payment goes to ' + ch + '. In January, every buyer gets an email with the total we raised together.' : '') + '\n\n' + sig },
-    { id: 'shipped', name: 'Shipped', to: 'Whoever gets the bottle', when: 'Within 10 minutes of you marking it Shipped (not sent for pickup or hand-delivery)', subject: '[First]\'s Year in Motion bottle has shipped 📦', body: '[First], your bottle is on its way.\n\nTracking: [number from the Tracking column].\n\nCare: hand wash the bottle and lid with mild soap and a soft sponge. No dishwasher, microwave or freezer.\n\n' + sig },
-    { id: 'thanks', name: 'Charity thank-you', to: 'Every paid buyer', when: 'When you press Email thank-yous (once)', subject: '💛 Together we raised $[total] for ' + ch, body: 'Hi [First],\n\nThank you for ordering a Year in Motion bottle. Everything above the $' + (s.cost || 0) + ' cost of materials went to ' + ch + ', and together [n] bottles raised $[total].\n\n[Receipt link, if you add one]\n\nThank you for being part of it, and for every mile this year.\n\nMarissa' }
+    { id: 'order', name: 'Order confirmation', to: 'The buyer', when: 'Right after they place an order', subject: '[First]\'s Year in Motion water bottle: 👉 pay via Venmo', body: 'Thanks, [First]! Your Year in Motion water bottle order is in.\n\n' + pay + '\n\n## Your order [order number]\n- **Bottles:** [n] × $[price] = $[total]\n  - Bottle 1: [name] ([n] stickers)\n  - Gift for [friend]. They get a link by email to add their stats.\n- **Shipping:** [free or $]\n- **Total:** $[total]\n' + (s.pwyw ? '- **💛 Goes to ' + ch + ':** $[donation] (everything above the ' + cost + ' cost to make each bottle)\n' : '') + '[mockup pictures]\n\n## Need to cancel?\nReply to this email before it is printed. Full policy: [site]#policy\n\n' + sig },
+    { id: 'p1', name: 'Payment reminder', to: 'The buyer', when: '1 day and 3 days after ordering, only while still unpaid', subject: '[First]\'s Year in Motion water bottle: 👉 payment still needed', body: 'Hi [First], your Year in Motion water bottle order is waiting on payment.\n\n' + pay + '\n\n' + sig },
+    { id: 'alert', name: 'New order alert', to: 'You', when: 'Right after an order', subject: '🛒 New Year in Motion order [order number] — [n] bottles', body: '**[Name]** ([email]) ordered [n] bottles.\n\n## 👉 Your to-do\n- **Order [n] bottles** on Amazon.\n- **Check Venmo** for at least $[cost × n + shipping] with [order number] in the note. Then press Mark paid in admin.\n- **Gang sheet:** [x of ' + s.sheetSize + ' bottles ready for the printer, or "open the gang sheet" link when there are enough]\n\n## Stats\n- [own bottles: stats are in]\n- [gifts: waiting on names]\n\nAdmin: [link]' },
+    { id: 'ready', name: 'Ready for the printer', to: 'You', when: 'Once ' + s.sheetSize + ' bottles are paid with stats in (again only if the set changes)', subject: '🖨️ Ready for the printer: [n] Year in Motion bottles', body: '## 👉 Your to-do\n- **Open the gang sheet** and download it: [admin link]\n- Send it to Transfer Ninja, then press Mark selected "On sheet".' },
+    { id: 'invite', name: 'Gift invite', to: 'The friend receiving a gift (if the buyer gave an email)', when: 'Right after the giver orders', subject: '🎁 [Giver] sent you a Year in Motion water bottle', body: '[Giver] sent you a custom Year in Motion water bottle.\n\n"[Their note, if any]"\n\n## 👉 Action needed: add your stats\n[Open your gift button]\nAdd your name, stats and races, watch the bottle come together, then save. It takes less than 5 minutes, and your bottle ships in less than 3 weeks.\n\n💛 P.S. Your bottle comes with a donation to the ' + ch + ', made in your name.\n\n' + sig },
+    { id: 'r2', name: 'Gift reminder, day 2', to: 'The friend', when: '2 days after the order, if stats are still missing', subject: '⏰ [Giver]\'s Year in Motion water bottle gift is waiting for you', body: 'Hi [Friend], a quick nudge: [Giver] sent you a custom Year in Motion water bottle, and it is waiting for your stats.\n\n## 👉 Action needed: add your stats\n[Open your gift 👀 button]\nIt takes less than 5 minutes, and your bottle ships in less than 3 weeks.\n\n' + sig },
+    { id: 'r4', name: 'Gift last nudge, day 4', to: 'The friend', when: '4 days after the order, if still no stats', subject: '🎁 Last nudge: add your stats for [Giver]\'s Year in Motion water bottle', body: '[Friend], your bottle can\'t be made until your stats are in.\n\n## 👉 Action needed: add your stats\n[Open your gift 👀 button]\nIt takes less than 5 minutes.\n\n' + sig },
+    { id: 'g5', name: 'Giver nudge, day 5', to: 'The buyer who gave the gift', when: '5 days after, if the friend still hasn\'t added stats', subject: '👋 [Friend] hasn\'t opened their Year in Motion water bottle yet', body: '[Friend] hasn\'t added their stats yet. A quick text from you may help.\n\nTheir link: [private link]\n\n' + sig },
+    { id: 'stats', name: 'Gift stats received', to: 'The friend', when: 'When they save their stats', subject: '[Friend]\'s Year in Motion water bottle: 🚚 stats received', body: 'Thanks, [Friend]! Your stats are in, and your bottle is in production.\n\n## What happens next\n- Your bottle ships to the address below in less than 3 weeks.\n- You will get an email with tracking when it does.\n(Hand-delivered gifts say [Giver] will hand-deliver it, nothing to pay.)\n\n## Your bottle\n- [stickers]\n- **Shipping to:** [address]\n\n' + sig },
+    { id: 'giver', name: 'Giver update', to: 'The buyer who gave the gift', when: 'When their friend saves stats', subject: '🎉 [Friend] added their stats for your Year in Motion water bottle gift', body: '[Friend] just entered their stats for the bottle you gave them. Nothing more for you to do!\n\n' + sig },
+    { id: 'gdone', name: 'Gift designed alert', to: 'You', when: 'When a friend saves their stats', subject: '🎁 Gift designed: [order] ([name])', body: '**[Friend]** ([email]) added their stats for the gift from [Giver].\n\n## Printer check\n- [x of ' + s.sheetSize + ' bottles ready, or link to the gang sheet]\n\nAdmin: [link]' },
+    { id: 'paid', name: 'Payment received', to: 'The buyer', when: 'Within 10 minutes of you marking the order Paid', subject: '[First]\'s Year in Motion water bottle: 🫟 payment received, in production', body: 'Thanks, [First]!\n\nPayment received, and your bottle is in production.\n\nIt ships in less than 3 weeks, and you will get an email with tracking when it does.' + (s.pwyw && s.charityName ? '\n\n💛 $[share] of your payment goes to ' + ch + '. In January, every buyer gets an email with the total we raised together.' : '') + '\n\n' + sig },
+    { id: 'shipped', name: 'Shipped', to: 'Whoever gets the bottle', when: 'Within 10 minutes of you marking it Shipped (not sent for pickup or hand-delivery)', subject: '[First]\'s Year in Motion water bottle has shipped 📦', body: '[First], your bottle is on its way.\n\nTracking: [number from the Tracking column].\n\nCare: hand wash the bottle and lid with mild soap and a soft sponge. No dishwasher, microwave or freezer.\n\n' + sig },
+    { id: 'thanks', name: 'Charity thank-you', to: 'Every paid buyer', when: 'When you press Email thank-yous (once)', subject: '💛 Your Year in Motion water bottle helped raise $[total] for ' + ch, body: 'Hi [First],\n\nThank you for ordering a Year in Motion bottle. Everything above the $' + (s.cost || 0) + ' cost of materials went to ' + ch + ', and together [n] bottles raised $[total].\n\n[Receipt link, if you add one]\n\nThank you for being part of it, and for every mile this year.\n\nMarissa' }
   ];
 }
 function emailSchedule_(s) {
@@ -591,6 +623,11 @@ function emailSchedule_(s) {
     var cart = r[24] || r[0], isGift = r[26] === 'Gift', soon = 'Next sweep (within 10 minutes)';
     if (PAID_SET.indexOf(r[2]) >= 0 && !r[E] && !seenPaid[cart]) { seenPaid[cart] = 1; out.push({ type: 'Payment received', to: String(r[7]), order: cart, when: soon }); }
     if (r[2] === 'Shipped' && r[E] !== 'Shipped' && r[9] !== HAND && r[9] !== 'Local pickup') out.push({ type: 'Shipped', to: String(isGift ? r[31] : r[7]), order: r[0], when: soon });
+    if (r[2] === 'Payment pending' && r[17] !== '' && r[7]) {
+      var pd = String(r[R]);
+      if (pd.indexOf('p1') < 0) out.push({ type: 'Payment reminder (day 1)', to: String(r[7]), order: cart, when: due(r[1], 1) });
+      if (pd.indexOf('p3') < 0) out.push({ type: 'Payment reminder (day 3)', to: String(r[7]), order: cart, when: due(r[1], 3) });
+    }
     if (isGift && r[28] === 'Awaiting recipient') {
       var done = String(r[R]);
       if (r[31] && done.indexOf('r2') < 0) out.push({ type: 'Gift reminder (day 2)', to: String(r[31]), order: r[0], when: due(r[1], 2) });
@@ -623,7 +660,7 @@ function doPost(e) {
       case 'charity_thanks': return json_(charityThanks_(body));
       case 'email_overview': return json_(emailOverview_());
       case 'set_setting':
-        if (['ORDERS_OPEN', 'MAX_OPEN_ORDERS', 'MAX_STICKERS', 'PRICE', 'SHIPPING_COST', 'CLOSED_MESSAGE', 'SITE_URL', 'LIST_PRICE', 'RESERVE_MODE', 'RESERVE_PRICE', 'RESERVE_FULL_PRICE', 'RESERVE_DEADLINE', 'RESERVE_ETA', 'CONTACT_PHONE', 'RESERVE_PRICE_POINTS', 'FREE_SHIP_MIN', 'BONUS_MIN', 'BONUS_TEXT', 'PAY_WHAT_YOU_WANT', 'SUGGESTED_PRICE', 'COST_PER_BOTTLE', 'CHARITY_NAME', 'CHARITY_URL', 'CHARITY_END'].indexOf(body.name) < 0) return json_({ ok: false, error: 'Unknown setting' });
+        if (['ORDERS_OPEN', 'MAX_OPEN_ORDERS', 'MAX_STICKERS', 'PRICE', 'SHIPPING_COST', 'CLOSED_MESSAGE', 'SITE_URL', 'SHEET_SIZE', 'LIST_PRICE', 'RESERVE_MODE', 'RESERVE_PRICE', 'RESERVE_FULL_PRICE', 'RESERVE_DEADLINE', 'RESERVE_ETA', 'CONTACT_PHONE', 'RESERVE_PRICE_POINTS', 'FREE_SHIP_MIN', 'BONUS_MIN', 'BONUS_TEXT', 'PAY_WHAT_YOU_WANT', 'SUGGESTED_PRICE', 'COST_PER_BOTTLE', 'CHARITY_NAME', 'CHARITY_URL', 'CHARITY_END'].indexOf(body.name) < 0) return json_({ ok: false, error: 'Unknown setting' });
         setSetting_(body.name, body.value); return json_({ ok: true });
       case 'save_code': return json_(saveCode_(body.code || {}));
     }
@@ -678,37 +715,55 @@ function notifySweep_() {
             var share = money_(Math.max(0, got - (Number(head[16]) || 0) - settings.cost * cartRows.length));
             if (share > 0) give = '\n\n💛 $' + share.toFixed(2) + ' of your payment goes to ' + settings.charityName + '. In January, every buyer gets an email with the total we raised together.';
           }
-          mail_(String(r[7]), first + "'s Year in Motion: 🫟 Bottle in production",
+          mail_(String(r[7]), first + "'s Year in Motion water bottle: 🫟 payment received, in production",
             'Thanks, ' + first + '!\n\n' + (rows.some(function (x) { return (x[24] || x[0]) === cart && x[26] !== 'Gift'; })
-              ? 'Payment received, and your bottle is in production.\n\nIt ships in about 3 weeks, and you will get an email with tracking when it does.'
+              ? 'Payment received, and your bottle is in production.\n\nIt ships in less than 3 weeks, and you will get an email with tracking when it does.'
               : 'Payment received. Each gift goes into production as soon as your friend adds their stats.') + give + '\n\n' + signoff_(settings));
           rows.forEach(function (x, k) { if ((x[24] || x[0]) === cart && PAID_SET.indexOf(x[2]) >= 0 && !x[E]) setCell(k, E, 'Paid'); });
         }
         // 2. shipped, to whoever gets the bottle
         if (r[2] === 'Shipped' && r[E] !== 'Shipped') {
           var shipsOut = r[9] !== HAND && r[9] !== 'Local pickup', to = isGift ? String(r[31]) : String(r[7]), nm = firstName_(isGift ? r[30] : r[6]);
-          if (shipsOut && to) mail_(to, nm + "'s Year in Motion bottle has shipped 📦",
+          if (shipsOut && to) mail_(to, nm + "'s Year in Motion water bottle has shipped 📦",
             nm + ', your bottle is on its way.' + (r[T] ? '\n\nTracking: ' + r[T] + '.' : '') +
             '\n\nCare: hand wash the bottle and lid with mild soap and a soft sponge. No dishwasher, microwave or freezer.\n\n' + signoff_(settings));
           setCell(i, E, 'Shipped');
+        }
+        // 2b. still unpaid: a nudge with the Venmo link after 1 day and after 3 days (never once paid or cancelled)
+        if (r[2] === 'Payment pending' && r[17] !== '' && r[26] !== 'Reserved') {
+          var pAge = (now - new Date(r[1])) / 86400000, pDone = String(r[R]), pFirst = firstName_(r[6]), pTotal = Number(r[17]) || 0;
+          var pTag = pAge >= 3 && pDone.indexOf('p3') < 0 ? 'p3' : (pAge >= 1 && pDone.indexOf('p1') < 0 ? 'p1' : '');
+          if (pTag && pTotal > 0 && r[7]) {
+            mail_(String(r[7]), pFirst + "'s Year in Motion water bottle: 👉 payment still needed",
+              'Hi ' + pFirst + ', your Year in Motion water bottle order is waiting on payment.\n\n## 👉 Action needed: pay on Venmo\n**Amount:** $' + pTotal.toFixed(2) + '\n**Send to:** @' + VENMO + '\n**Note:** ' + cart + '\n[[btn Pay $' + pTotal.toFixed(2) + ' on Venmo|' + venmoLink_(pTotal, cart) + ']]\nAlready sent it? Thank you! It can take a little while to show up on this end.\n\n' + signoff_(settings));
+            setCell(i, R, pDone + (pTag === 'p3' ? ',p1,p3' : ',p1'));
+          }
         }
         // 3. gift reminders: the friend on day 2 and 4, the gifter on day 5, while the friend hasn't added stats
         if (isGift && r[28] === 'Awaiting recipient') {
           var age = (now - new Date(r[1])) / 86400000, done = String(r[R]), giver = firstName_(r[6]), fr = String(r[30] || '') || 'your friend';
           var lnk = giftLink_(settings, String(r[27]), String(r[30] || ''), r[9] === HAND);
           if (r[31] && lnk && age >= 4 && done.indexOf('r4') < 0) {
-            mail_(String(r[31]), '🎁 Last nudge: add your stats for ' + giver + "'s gift", String(r[30] || 'Hi') + ", your bottle can't be made until your stats are in. Open your gift: " + lnk + '\n\n' + signoff_(settings));
+            mail_(String(r[31]), '🎁 Last nudge: add your stats for ' + giver + "'s Year in Motion water bottle", String(r[30] || 'Hi') + ", your bottle can't be made until your stats are in.\n\n## 👉 Action needed: add your stats\n[[btn Open your gift 👀|" + lnk + ']]\nIt takes less than 5 minutes.\n\n' + signoff_(settings));
             done += ',r2,r4'; setCell(i, R, done);
           } else if (r[31] && lnk && age >= 2 && done.indexOf('r2') < 0) {
-            mail_(String(r[31]), '⏰ ' + giver + "'s gift is waiting for you", 'Hi ' + (r[30] || 'there') + ', a quick nudge: ' + giver + " sent you a custom Year in Motion water bottle, and it's waiting for your stats.\n\nOpen your gift: " + lnk + '\n\nIt takes about 5 minutes.\n\n' + signoff_(settings));
+            mail_(String(r[31]), '⏰ ' + giver + "'s Year in Motion water bottle gift is waiting for you", 'Hi ' + (r[30] || 'there') + ', a quick nudge: ' + giver + ' sent you a custom Year in Motion water bottle, and it is waiting for your stats.\n\n## 👉 Action needed: add your stats\n[[btn Open your gift 👀|' + lnk + ']]\nIt takes less than 5 minutes, and your bottle ships in less than 3 weeks.\n\n' + signoff_(settings));
             done += ',r2'; setCell(i, R, done);
           }
           if (age >= 5 && done.indexOf('g5') < 0 && r[7]) {
-            mail_(String(r[7]), '👋 ' + (r[30] || 'Your friend') + " hasn't opened their gift yet " + r[0], (r[30] || 'Your friend') + " hasn't added their stats yet. A quick text from you may help." + (lnk ? ' Their link: ' + lnk : '') + '\n\nMarissa');
+            mail_(String(r[7]), '👋 ' + (r[30] || 'Your friend') + " hasn't opened their Year in Motion water bottle yet", (r[30] || 'Your friend') + " hasn't added their stats yet. A quick text from you may help." + (lnk ? '\n\nTheir link: ' + lnk : '') + '\n\n' + signoff_(settings));
             setCell(i, R, done + ',g5');
           }
         }
       } catch (e) {}
     });
+    // 4. printer-ready alert: once enough bottles are paid with stats in, and again only when that set changes
+    try {
+      var rd = readiness_(settings), sig = rd.ready.slice().sort().join(','), props = PropertiesService.getScriptProperties();
+      if (rd.enough && sig !== props.getProperty('READY_SIG')) {
+        props.setProperty('READY_SIG', sig);
+        mail_(Session.getEffectiveUser().getEmail(), '🖨️ Ready for the printer: ' + rd.ready.length + ' Year in Motion bottles', '## 👉 Your to-do\n- **Open the gang sheet** and download it: ' + adminLink_(settings) + '\n- Send it to Transfer Ninja, then press Mark selected "On sheet".\n\n## What is on it\n- ' + rd.ready.length + ' bottles, paid with stats in.\n- Only the first ' + rd.size + ' fit one 6 inch sheet; the rest are held for the next one.');
+      }
+    } catch (e3) {}
   } finally { lock.releaseLock(); }
 }

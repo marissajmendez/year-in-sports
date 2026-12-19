@@ -27,7 +27,7 @@ t('sheet row stores original, code, discount, final', () => {
   assert.equal(row[12], 100); assert.equal(row[14], 25); assert.equal(row[15], 75); assert.equal(row[17], 75);
 });
 t('code usage counter increments', () => assert.ok(s.sheets.Codes.rows[1][4] >= 2));
-t('order IDs are sequential & server-made', () => { const ids = s.sheets.Orders.rows.slice(1).map((r) => r[0]); assert.equal(ids[0], 'YS-1001'); assert.equal(ids[1], 'YS-1002'); });
+t('order IDs are sequential & server-made', () => { const ids = s.sheets.Orders.rows.slice(1).map((r) => r[0]); assert.equal(ids[0], 'YIM-1001'); assert.equal(ids[1], 'YIM-1002'); });
 t('customer + owner emails sent, say "NOT paid yet"', () => { const m = s.mails.filter((x) => x.to === 'jo@example.com'); assert.ok(m.length >= 1); assert.ok(/NOT paid yet/.test(m[0].body)); assert.ok(s.mails.some((x) => x.to === 'owner@example.com')); });
 
 console.log('Code activation / expiry');
@@ -66,7 +66,7 @@ t('Paid sets Paid-at timestamp; statuses validated', () => { const r = s.post(or
 console.log('Multiple bottles & gifts');
 const cart = (o = {}) => ({ action: 'order', order: { customerName: 'Jo R', email: 'cart@example.com', shippingId: 'pickup', policiesAccepted: true, payMethod: 'venmo', bottles: [{ bottleName: 'Jordan', design: design() }, { bottleName: 'Sam', design: design({ name: 'Sam' }) }], gifts: 0, ...o } });
 s = create();
-t('2 bottles, pickup → $200, one cart id', () => { const r = s.post(cart()); assert.equal(r.ok, true, r.error); assert.equal(r.pricing.total, 200); assert.deepEqual(r.orderIds, ['YS-1001-1', 'YS-1001-2']); assert.equal(s.sheets.Orders.rows[1][24], 'YS-1001'); });
+t('2 bottles, pickup → $200, one cart id', () => { const r = s.post(cart()); assert.equal(r.ok, true, r.error); assert.equal(r.pricing.total, 200); assert.deepEqual(r.orderIds, ['YIM-1001-1', 'YIM-1001-2']); assert.equal(s.sheets.Orders.rows[1][24], 'YIM-1001'); });
 t('FRIENDS25 applies to every bottle: 3 × $75 = $225', () => { const r = s.post(cart({ email: 'c3@example.com', code: 'FRIENDS25', bottles: [1, 2, 3].map((i) => ({ bottleName: 'B' + i, design: design() })) })); assert.equal(r.pricing.discount, 75); assert.equal(r.pricing.afterDiscount, 225); assert.equal(r.pricing.total, 225); });
 t('own bottles ship once: 2 bottles + ship = $210', () => { const r = s.post(cart({ email: 'c4@example.com', shippingId: 'ship', address: '1 Main St, Austin, TX 78701' })); assert.equal(r.pricing.total, 210); });
 t('gifts: 1 bottle + 2 gifts, pickup own → 300 + 20 shipping = $320', () => { const r = s.post(cart({ email: 'c5@example.com', bottles: [{ bottleName: 'Jordan', design: design() }], gifts: 2 })); assert.equal(r.pricing.shipping, 20); assert.equal(r.pricing.total, 320); assert.equal(r.gifts.length, 2); });
