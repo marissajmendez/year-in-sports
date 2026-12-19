@@ -138,6 +138,12 @@ function paidControls(o, row, autoSelect) {
   const b = document.createElement('button'); b.className = 'btn'; b.style.padding = '6px 12px'; b.textContent = 'Mark paid';
   b.onclick = () => { const v = inp.value.trim(); if (v !== '' && !(Number(v) >= 0)) return flashMsg('Enter the amount received as a number.'); setStatus([o.orderId], 'Paid', autoSelect, v); };
   row.appendChild(b);
+  if (CFG.orderEndpoint && o.status === 'Payment pending') {
+    const n = document.createElement('button'); n.className = 'btn alt'; n.style.padding = '6px 12px'; n.textContent = 'Payment not received';
+    n.title = 'Emails the buyer a Venmo link (one email each time you press it)';
+    n.onclick = async () => { if (!confirm('Email ' + (o.customerName || 'the buyer') + ' that the payment has not shown up, with a Venmo link?')) return; try { await api('nudge_payment', { orderId: o.orderId }); flashMsg('Payment email sent to ' + o.email); } catch (e) { flashMsg(e.message); } };
+    row.appendChild(n);
+  }
   const items = sameCart(o).filter((x) => x.design || x.kind === 'Gift').length || 1;
   const cost = Number((server && server.settings && server.settings.cost) || 0);
   if (server && server.settings && server.settings.pwyw && cost > 0) {   // friends and family who pay just the cost of materials: no donation
