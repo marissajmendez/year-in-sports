@@ -196,7 +196,7 @@ function rebuild() {
   draw();
   window.__admin = { entries: entries.length, orders: selected.size, height: pack.height };
 }
-function draw() { if (pack) renderGang($('#sheet'), pack, 40, { labels: $('#labels').checked }); }
+function draw() { if (pack) renderGang($('#sheet'), pack, 90, { labels: $('#labels').checked }); }
 
 $('#labels').onchange = draw; $('#showAll').onchange = renderOrders;
 $('#reload').onclick = () => load().catch((e) => flashMsg(e.message));

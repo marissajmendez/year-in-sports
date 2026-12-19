@@ -296,27 +296,51 @@ export function nameSize(name) {
   const IN = "Inter,'Helvetica Neue',Arial,sans-serif", first = (name || '').trim().split(/\s+/)[0].toUpperCase();
   let ns = 21; while (ns > 9 && measure(`800 ${ns}px ${IN}`, first) + first.length * 1.2 > 64) ns -= 0.5; return ns;
 }
-/** One block per bottle, left to right. Name block, circles and word stickers stack in the first column(s); the stats stack together in the next. */
-export function packBottles(bottles, { sheetW = 22, sheetH = 6, gap = 0.15, colGap = 0.3, bottleGap = 0.6, margin = 0.3 } = {}) {
-  const boxes = [], limit = sheetH - margin * 2, usable = sheetW - margin * 2;
+/** MaxRects (best short side fit): pack items into a W x H box, or return null if they don't all fit. */
+function maxRects(items, W, H, gap) {
+  let free = [{ x: 0, y: 0, w: W + gap, h: H + gap }]; const out = [];
+  for (const it of items) {
+    const iw = it.w + gap, ih = it.h + gap; let best = null;
+    free.forEach((f) => { if (iw <= f.w + 1e-9 && ih <= f.h + 1e-9) { const sc = Math.min(f.w - iw, f.h - ih), lg = Math.max(f.w - iw, f.h - ih); if (!best || sc < best.sc || (sc === best.sc && lg < best.lg)) best = { f, sc, lg }; } });
+    if (!best) return null;
+    const px = best.f.x, py = best.f.y; out.push({ it, x: px, y: py });
+    const next = [];
+    free.forEach((f) => {
+      if (px >= f.x + f.w || px + iw <= f.x || py >= f.y + f.h || py + ih <= f.y) { next.push(f); return; }
+      if (px > f.x) next.push({ x: f.x, y: f.y, w: px - f.x, h: f.h });
+      if (px + iw < f.x + f.w) next.push({ x: px + iw, y: f.y, w: f.x + f.w - px - iw, h: f.h });
+      if (py > f.y) next.push({ x: f.x, y: f.y, w: f.w, h: py - f.y });
+      if (py + ih < f.y + f.h) next.push({ x: f.x, y: py + ih, w: f.w, h: f.y + f.h - py - ih });
+    });
+    free = next.filter((a, i) => !next.some((b, j) => j !== i && a.x >= b.x - 1e-9 && a.y >= b.y - 1e-9 && a.x + a.w <= b.x + b.w + 1e-9 && a.y + a.h <= b.y + b.h + 1e-9 && (i > j || a.w < b.w || a.h < b.h || a.x !== b.x || a.y !== b.y)));
+  }
+  return out;
+}
+/** One compact block per bottle (as tight as fits in the sheet height), blocks left to right across the sheet, wrapping to a new row only if the width runs out. */
+export function packBottles(bottles, { sheetW = 22, sheetH = 6, gap = 0, bottleGap = 0.3, margin = 0.25 } = {}) {
+  const boxes = [], usable = sheetW - margin * 2;
+  const rank = (e) => (e.item.type === 'hero' ? 0 : e.item.type === 'spark' ? 2 : 1);
+  const blocks = bottles.map((b) => {
+    const all = b.entries.map((e) => ({ ...e, w: e.item.w * e.scale + 0.12, h: e.item.h * e.scale + 0.12 }));
+    const orders = [(x, y) => rank(x) - rank(y) || y.h - x.h || y.w - x.w, (x, y) => rank(x) - rank(y) || y.w * y.h - x.w * x.h, (x, y) => rank(x) - rank(y) || y.w - x.w || y.h - x.h];
+    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);   // fixed seed: same orders give the same sheet
+    for (let k = 0; k < 40; k++) { const key = new Map(all.map((e) => [e, rank(e) * 10 + rnd() * 6])); orders.push((x, y) => key.get(x) - key.get(y)); }
+    const minW = Math.max(...all.map((e) => e.w));
+    for (let H = sheetH - margin * 2; H < 40; H += 0.5) {
+      let best = null;
+      for (let W = minW; W <= usable + 1e-9 && !(best && W > best.W); W += 0.05) {
+        for (const o of orders) { const r = maxRects([...all].sort(o), W, H, gap); if (r) { best = { W, H, r }; break; } }
+        if (best) break;
+      }
+      if (best) { const w = Math.max(...best.r.map((q) => q.x + q.it.w)), h = Math.max(...best.r.map((q) => q.y + q.it.h)); return { placed: best.r, w, h }; }
+    }
+    return { placed: all.map((e, i) => ({ it: e, x: 0, y: i * 2 })), w: minW, h: all.length * 2 };
+  });
   let x = 0, y0 = margin, bandH = 0;
-  bottles.forEach((b) => {
-    const mk = (e) => ({ ...e, w: e.item.w * e.scale + 0.12, h: e.item.h * e.scale + 0.12 });
-    const all = b.entries.map(mk), stats = all.filter((e) => e.item.type === 'stat' || e.item.type === 'seal' || e.item.type === 'race'), rest = all.filter((e) => !stats.includes(e));
-    const cols = [];
-    [rest, stats].forEach((group) => {
-      let col = null, h = 0;
-      group.forEach((e) => { if (!col || h + gap + e.h > limit) { col = []; cols.push(col); h = 0; } h += (col.length ? gap : 0) + e.h; col.push(e); });
-    });
-    const blockW = cols.reduce((a, c) => a + Math.max(...c.map((e) => e.w)) + colGap, -colGap);
-    if (x > 0 && x + blockW > usable) { x = 0; y0 += bandH + bottleGap; bandH = 0; }
-    let cx = x;
-    cols.forEach((col) => {
-      const cw = Math.max(...col.map((e) => e.w)); let y = y0;
-      col.forEach((e) => { e.x = margin + cx + (cw - e.w) / 2; e.y = y; y += e.h + gap; boxes.push(e); bandH = Math.max(bandH, y - gap - y0); });
-      cx += cw + colGap;
-    });
-    x += blockW + bottleGap;
+  blocks.forEach((bl) => {
+    if (x > 0 && x + bl.w > usable) { x = 0; y0 += bandH + bottleGap; bandH = 0; }
+    bl.placed.forEach((q) => { q.it.x = margin + x + q.x; q.it.y = y0 + q.y; boxes.push(q.it); });
+    x += bl.w + bottleGap; bandH = Math.max(bandH, bl.h);
   });
   return { boxes, sheetW, height: Math.max(sheetH, y0 + bandH + margin) };
 }
