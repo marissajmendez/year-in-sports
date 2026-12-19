@@ -9,7 +9,8 @@ var ORDERS = 'Orders', SETTINGS = 'Settings', CODES = 'Codes', EMAILS = 'Emails'
 var HEADERS = ['Order ID', 'Placed', 'Status', 'Paid at', 'Name on bottle', 'Year', 'Customer', 'Email', 'Phone', 'Shipping', 'Address',
   'Pay method', 'Original price', 'Discount code', 'Discount', 'Price after discount', 'Shipping cost', 'Total due', 'Notes',
   '# Stickers', '# Loose', 'Policies accepted', 'What to make', 'Design JSON',
-  'Cart ID', 'Bottle #', 'Kind', 'Gift token', 'Gift state', 'Gift message', 'Recipient name', 'Recipient email', 'Recipient phone', 'Price point', 'Emailed', 'Reminders', 'Tracking', 'Amount received'];
+  'Cart ID', 'Bottle #', 'Kind', 'Gift token', 'Gift state', 'Gift message', 'Recipient name', 'Recipient email', 'Recipient phone', 'Price point', 'Emailed', 'Reminders', 'Tracking', 'Amount received', 'Source'];
+var SRC = 38;   // column index of 'Source' (utm link the buyer came from)
 var RECV = 37;   // column index of 'Amount received' (what actually arrived in Venmo, entered when marking Paid)
 var MAX_CART = 10;   // most bottles (own + gifts) in one order
 var STATUSES = ['Reserved', 'Payment pending', 'Paid', 'On sheet', 'Printed', 'Shipped', 'Cancelled'];
@@ -401,13 +402,13 @@ function createOrder_(o) {
   try {
     var props = PropertiesService.getScriptProperties();
     var seq = Number(props.getProperty('ORDER_SEQ') || 1000) + 1; props.setProperty('ORDER_SEQ', String(seq)); cartId = 'YIM-' + seq;
-    var sh = sheet_(ORDERS, HEADERS), now = new Date().toISOString(), k = 0, total = nOwn + nGift;
+    var sh = sheet_(ORDERS, HEADERS), now = new Date().toISOString(), k = 0, total = nOwn + nGift; headers_(sh);
     function put(row, id, kind, first) {
       var r = blankRow_();
       for (var c = 0; c < row.length; c++) r[c] = row[c];
       r[0] = id; r[1] = now; r[2] = settings.reserve ? 'Reserved' : 'Payment pending'; r[HEADERS.indexOf('Price point')] = settings.reserve && first ? (settings.pricePoints.indexOf(Number(o.pricePoint)) >= 0 ? Number(o.pricePoint) : '') : ''; r[6] = name; r[7] = email; r[8] = clean_(o.phone, 30);
       r[11] = payMethod; r[12] = p.unit; r[13] = p.code; r[14] = p.unitDiscount; r[15] = p.unitAfter; r[16] = first ? p.shipping : 0; r[17] = first ? p.total : '';
-      r[18] = first ? clean_(o.notes, 500) : ''; r[21] = 'Yes'; r[24] = cartId; r[25] = k + 1; r[26] = kind;
+      r[18] = first ? clean_(o.notes, 500) : ''; r[SRC] = first ? clean_(o.src, 80) : ''; r[21] = 'Yes'; r[24] = cartId; r[25] = k + 1; r[26] = kind;
       sh.appendRow(r); ids.push(id);
     }
     bottles.forEach(function (b) {
@@ -571,7 +572,7 @@ function readOrders_() {
     return { orderId: r[0], createdAt: r[1], status: r[2], paidAt: r[3], bottleName: r[4], year: r[5], customerName: r[6], email: r[7], phone: r[8],
       shippingLabel: r[9], address: r[10], payMethod: r[11], originalPrice: r[12], code: r[13], discount: r[14], afterDiscount: r[15],
       shippingCost: r[16], total: r[17], notes: r[18], pricePoint: r[HEADERS.indexOf('Price point')], stickerCount: r[19], overflowCount: r[20], stickerSummary: r[22], design: r[23],
-      cartId: r[24] || r[0], kind: r[26] || 'Own', giftToken: r[27], giftState: r[28], giftMessage: r[29], recipientName: r[30], recipientEmail: r[31], recipientPhone: r[32], amountReceived: r[RECV] };
+      cartId: r[24] || r[0], kind: r[26] || 'Own', giftToken: r[27], giftState: r[28], giftMessage: r[29], recipientName: r[30], recipientEmail: r[31], recipientPhone: r[32], amountReceived: r[RECV], source: r[SRC] || '' };
   });
 }
 function adminState_() {
@@ -579,7 +580,7 @@ function adminState_() {
   return { ok: true, orders: readOrders_(), settings: st, charity: charityTally_(st), thanked: PropertiesService.getScriptProperties().getProperty('CHARITY_THANKED') || '', codes: readCodes_().map(function (c) { return { code: c.code, percent: c.percent, active: c.active, expires: c.expires, used: c.used }; }),
     openCount: openOrderCount_(), statuses: STATUSES, bottlesOrdered: Number(PropertiesService.getScriptProperties().getProperty('BOTTLES_ORDERED')) || 0 };
 }
-function headers_(sh) { if (String(sh.getRange(1, RECV + 1).getValues()[0][0]) !== HEADERS[RECV]) sh.getRange(1, RECV + 1).setValue(HEADERS[RECV]); }   // older sheets get the new column title
+function headers_(sh) { [RECV, SRC].forEach(function (i) { if (String(sh.getRange(1, i + 1).getValues()[0][0]) !== HEADERS[i]) sh.getRange(1, i + 1).setValue(HEADERS[i]); }); }   // older sheets get the new column title
 function setStatus_(ids, status, received) {
   if (STATUSES.indexOf(status) < 0) return { ok: false, error: 'Bad status' };
   var recv = received === '' || received === undefined || received === null ? null : Math.round(Number(received) * 100) / 100;

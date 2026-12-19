@@ -287,6 +287,10 @@ function renderOverview() {
   const bc = $('#boCheck'); if (bc) bc.onchange = async () => { try { const r = await api('set_bottles_ordered', { count: needed }); server.bottlesOrdered = r.bottlesOrdered; renderOverview(); flashMsg('Marked ' + needed + ' bottles as ordered.'); } catch (e) { bc.checked = false; flashMsg(e.message); } };
   const ch = (server && server.charity) || {};
   $('#boInfo').textContent = `${ordered} ordered, ${needed} paid bottles need one`; $('#boCount').value = Math.max(ordered, needed);
+  { const live = orders.filter((o) => o.status !== 'Cancelled'), carts = new Set(live.map((o) => o.cartId)), by = {}; live.filter((o) => o.source).forEach((o) => { by[o.source] = (by[o.source] || 0) + 1; });
+    const tagged = Object.values(by).reduce((a, b) => a + b, 0);
+    $('#ovSrc').innerHTML = Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div><b>${v}</b><span>${esc(k)}</span></div>`).join('') || '<div><b>0</b><span>tagged orders yet</span></div>';
+    $('#ovSrcNote').textContent = `${Math.max(0, carts.size - tagged)} of ${carts.size} orders came without a tracked link (direct visit or an older order).`; }
   $('#ovCharity').innerHTML = ch.name !== undefined ? `<div><b>${money(ch.raised || 0)}</b><span>to give to ${esc(ch.name || 'charity')}</span></div><div><b>${ch.bottles || 0}</b><span>paid bottles</span></div>` : '';
   let url = ''; try { url = localStorage.getItem('yim_sheet_url') || ''; } catch (e) {}
   $('#sheetUrl').value = url; const a = $('#lnkSheet'); a.hidden = !url; if (url) a.href = url;

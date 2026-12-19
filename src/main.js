@@ -279,6 +279,16 @@ $('#name').oninput = (e) => { state.name = e.target.value; const c = $('#cName')
 /* ---------- pricing display (the server recomputes everything on submit) ---------- */
 const shipChoice = () => (live.reserve.on && !giftMode ? 'ship' : (document.querySelector('input[name=ship]:checked') || { value: 'pickup' }).value);
 const RES = () => live.reserve;
+// where this visitor came from: ?utm_source=...&utm_medium=...&utm_campaign=... is remembered and saved with the order
+function getSrc() {
+  try {
+    const q = new URLSearchParams(location.search), g = (k) => (q.get(k) || '').trim().slice(0, 40);
+    const now = [g('utm_source') || g('ref'), g('utm_medium'), g('utm_campaign')];
+    if (now[0] || now[1] || now[2]) { const t = now.filter(Boolean).join(' / '); try { localStorage.setItem('yim_src', t); } catch (e) {} return t; }
+    return localStorage.getItem('yim_src') || '';
+  } catch (e) { return ''; }
+}
+try { getSrc(); } catch (e) {}
 function calc() {
   const R = RES(), unit = R.on ? R.price : PW() ? pwUnit() : live.price, pct = !R.on && !PW() && applied ? applied.percent : 0;
   const uD = r2((unit * pct) / 100), uA = r2(unit - uD);
@@ -505,7 +515,7 @@ $('#orderForm').addEventListener('submit', async (e) => {
   // a small picture of each design, emailed back to the customer as a keepsake
   const previews = list.map((b) => { try { const lay = layoutBottle(buildItems(b.design), b.design.pos, true, b.design.colors), c = document.createElement('canvas'); renderBand(c, lay, 80, { shift: heroShift(lay), bg: '#ffffff', wrap: false }); return c.toDataURL('image/jpeg', 0.82); } catch (e) { return ''; } });
   const payload = {
-    previews, bottles: list, gifts: nGift, giftFriends: cart.giftInfo.slice(0, nGift).map((g) => ({ name: String(g.name || '').trim(), contact: String(g.contact || '').trim(), delivery: g.delivery === 'hand' ? 'hand' : 'ship' })), giftMessage: nGift && !live.reserve.on ? v('#giftMessage') : '',  customerName: v('#cName'), email: v('#cEmail'), phone: v('#cPhone'),
+    src: getSrc(), previews, bottles: list, gifts: nGift, giftFriends: cart.giftInfo.slice(0, nGift).map((g) => ({ name: String(g.name || '').trim(), contact: String(g.contact || '').trim(), delivery: g.delivery === 'hand' ? 'hand' : 'ship' })), giftMessage: nGift && !live.reserve.on ? v('#giftMessage') : '',  customerName: v('#cName'), email: v('#cEmail'), phone: v('#cPhone'),
     shippingId: sh, address: sh === 'pickup' || live.reserve.on ? '' : `${v('#aStreet')}, ${v('#aCity')}, ${v('#aState').toUpperCase()} ${v('#aZip')}`,
     payMethod: $('#payMethod').value, amount: PW() ? pwUnit() : 0, code: !live.reserve.on && !PW() && applied ? applied.code : '', reserve: !!live.reserve.on, pricePoint: live.reserve.on ? Number((document.querySelector('input[name=pp]:checked') || {}).value) || 0 : 0, notes: v('#notes'), policiesAccepted: true, hp: '',
   };
