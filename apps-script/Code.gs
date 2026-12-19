@@ -102,8 +102,9 @@ function getSettings_() {
 function setSetting_(name, value) {
   var sh = settingsSheet_(), n = sh.getLastRow() - 1;
   var names = n > 0 ? sh.getRange(2, 1, n, 1).getValues().map(function (r) { return String(r[0]); }) : [];
-  var i = names.indexOf(name);
-  if (i >= 0) sh.getRange(i + 2, 2).setValue(value); else sh.appendRow([name, value, '']);
+  var hit = false;
+  names.forEach(function (nm, i) { if (nm === name) { sh.getRange(i + 2, 2).setValue(value); hit = true; } });   // every copy of the row, since the LAST one wins when settings are read
+  if (!hit) sh.appendRow([name, value, '']);
 }
 function readCodes_() {
   var sh = codesSheet_(), n = sh.getLastRow() - 1;

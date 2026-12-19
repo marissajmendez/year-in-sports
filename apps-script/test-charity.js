@@ -58,4 +58,5 @@ t('email_overview needs the key', () => assert.equal(s.post({ action: 'email_ove
 t('email_overview returns templates and the log, newest first', () => { const r = s.post({ action: 'email_overview', key: K }); assert.equal(r.ok, true); assert.ok(r.templates.length >= 10); assert.ok(r.templates.every((x) => x.subject && x.body && x.when)); assert.ok(r.log.length >= 2); assert.ok(r.templates.find((x) => x.id === 'order').body.indexOf('Gazelle Foundation') >= 0); });
 t('Paid at cost: received = $18 per bottle gives no donation', () => { paid(s, e1.orderId, 18); assert.equal(s.get({ action: 'config' }).charity.raised, 0); });
 
+t('a duplicate Settings row cannot undo a change (every copy is updated)', () => { const d = create(); d.sheets.Settings = d.sheets.Settings || null; d.get({ action: 'config' }); d.sheets.Settings.rows.push(['CHARITY_NAME', 'Back on My Feet', '']); d.post({ action: 'set_setting', key: K, name: 'CHARITY_NAME', value: 'Gazelle Foundation' }); assert.equal(d.get({ action: 'config' }).charity.name, 'Gazelle Foundation'); });
 console.log(`\n${pass} passed`);
