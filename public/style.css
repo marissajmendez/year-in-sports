@@ -193,7 +193,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 
 .cartbtns .ghost{flex:1 1 180px}
 .giftbar{max-width:760px;margin:24px auto 0;padding:0 20px;text-align:center}
 .giftbar h1{font-family:Fraunces,Georgia,serif;margin:.2em 0}
-body.gift-mode .top .price,body.gift-mode #intro,body.gift-mode .codebox,body.gift-mode #codeMsg,body.gift-mode #bill,body.gift-mode #shipRows,body.gift-mode #eta,
+body.gift-mode .top .price,body.gift-mode #intro,body.gift-mode .codebox,body.gift-mode #codeMsg,body.gift-mode #priceBox,body.gift-mode #shipRows,body.gift-mode #eta,
 body.gift-mode #cartBox,body.gift-mode #payMethod,body.gift-mode #payMethod ~ *,body.gift-mode label:has(#payMethod),body.gift-mode .policy,body.gift-mode .agree,
 body.gift-mode #stepsNote,body.gift-mode #refBanner,body.gift-mode #closedBanner{display:none!important}
 body.gift-mode #addrWrap{display:block!important}
@@ -383,6 +383,14 @@ body.gift-mode #perk{display:none!important}
 .arow .al{flex:1;font:600 13px 'Inter';text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.arow .x:disabled{opacity:.25}
 
 /* pay what you want + charity tracker */
+.pricebox{border:1.5px solid var(--ink);border-radius:14px;padding:14px 14px 8px;margin:10px 0 16px;background:#fffdf9}
+.pricebox .pwyw h3{font:600 20px 'Fraunces',Georgia,serif;margin:0 0 4px}
+.pricebox .pwyw .sub{margin:0 0 4px}
+.pricebox .bill{border:0;border-radius:0;padding:0;margin:0}
+.pricebox .pwyw:not([hidden])+.bill{margin-top:10px}
+.pricebox .bill:empty{display:none}
+/* until the live price loads, don't flash the built-in fallback price */
+body.pricing-pending .top .price,body.pricing-pending #priceBox{visibility:hidden}
 .pwyw .pwamt{display:flex;align-items:center;gap:8px;margin:8px 0 6px}
 .pwyw .pwamt .cur{font:600 26px 'Fraunces',Georgia,serif}
 .pwyw .pwamt input{width:6.5em;font:600 24px 'Fraunces',Georgia,serif;padding:8px 10px}

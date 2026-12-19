@@ -133,13 +133,14 @@
 
       <div id="shipRows" class="radios"></div>
 
-      <fieldset class="pp pwyw" id="pwywWrap" hidden>
-        <legend>Pay what feels right</legend>
-        <p class="sub tight" id="pwywWhy"></p>
-        <label class="pwamt"><span class="cur">$</span><input id="pwywAmt" inputmode="decimal" autocomplete="off" aria-label="Your price per bottle, in dollars"><small id="pwywSug"></small></label>
-        <p class="sub tight" id="pwywNote"></p>
-      </fieldset>
-      <div class="bill" id="bill"></div>
+      <div class="pricebox" id="priceBox">
+        <div class="pwyw" id="pwywWrap" hidden>
+          <h3>Pay what feels right</h3>
+          <p class="sub" id="pwywWhy"></p>
+          <label class="pwamt"><span class="cur">$</span><input id="pwywAmt" inputmode="decimal" autocomplete="off" aria-label="Your price per bottle, in dollars"><small id="pwywSug"></small></label>
+        </div>
+        <div class="bill" id="bill"></div>
+      </div>
       <fieldset class="pp" id="ppWrap" hidden>
         <legend>What feels fair for this bottle?</legend>
         <p class="sub tight">Reserving is free and the price isn't locked in. This just helps plan batches. The final price is confirmed before you pay.</p>

@@ -310,11 +310,13 @@ function renderBill() {
   $('#addGift').style.display = cart.gifts > 0 ? 'none' : '';
   $('#availNote').hidden = !(rsvNow && R.eta); $('#availNote').textContent = `Available ${R.eta || ''}`;
   $('#addGift').textContent = rsvNow ? '🎁 Reserve a bottle for a friend' : '🎁 Gift a bottle to a friend';
+  const pwSimple = PW() && !giftMode;   // pay-what-you-want: the amount box above already says the price, so skip repeating it
+  const shipLine = p.nOwn > 0 ? `<div class="ln"><span>${p.freeShip ? 'Shipping (free with 2+ bottles)' : R.on ? 'Shipping (estimated)' : shipChoice() === 'ship' ? `Shipping (USPS)${p.nOwn > 1 ? ', your bottles together' : ''}` : 'Local pickup'}</span><span>${p.shipOwn ? money(p.shipOwn) : 'free'}</span></div>` : '';
   $('#bill').innerHTML =
-    `<div class="ln"><span>${p.n > 1 ? `${p.n} custom bottles × ${money(p.list)}` : 'Custom bottle'}${PW() ? ' (your price)' : ''}</span><span>${p.discount ? `<s>${money(p.original)}</s>` : money(r2(p.list * p.n))}</span></div>` +
+    (pwSimple && p.n === 1 ? '' : `<div class="ln"><span>${p.n > 1 ? `${p.n} custom bottles × ${money(p.list)}` : 'Custom bottle'}${PW() ? ' (your price)' : ''}</span><span>${p.discount ? `<s>${money(p.original)}</s>` : money(r2(p.list * p.n))}</span></div>`) +
     (p.early ? `<div class="ln disc"><span>Early price savings</span><span>−${money(p.earlySave)}</span></div>` : '') +
     (p.discount ? `<div class="ln disc"><span>Discount ${esc(p.code)} (${p.pct}% off${p.n > 1 ? ' each' : ''})</span><span>−${money(p.discount)}</span></div><div class="ln"><span>Price after discount</span><span>${money(p.after)}</span></div>` : '') +
-    (p.nOwn > 0 ? `<div class="ln"><span>${p.freeShip ? 'Shipping (free with 2+ bottles)' : R.on ? 'Shipping (estimated)' : shipChoice() === 'ship' ? `Shipping (USPS)${p.nOwn > 1 ? ', your bottles together' : ''}` : 'Local pickup'}</span><span>${p.shipOwn ? money(p.shipOwn) : 'free'}</span></div>` : '') +
+    (pwSimple && !p.ship && p.nGiftShip === 0 ? '' : shipLine) +
     (p.nGiftShip && !p.freeShip ? `<div class="ln"><span>Gift shipping (${p.nGiftShip} × ${money(live.shipPrice)}), sent straight to your friend${p.nGiftShip > 1 ? 's' : ''}</span><span>${money(p.shipGift)}</span></div>` : '') +
     `<div class="ln total"><span>${R.on ? 'Estimated total · pay later' : 'Total'}</span><b>${money(p.total)}</b></div>` +
     (p.donation ? `<div class="ln disc"><span>💛 Goes to ${esc(live.charity.name)}</span><span>${money(p.donation)}</span></div>` : '');
@@ -326,11 +328,9 @@ function renderBill() {
 function renderPwyw(p) {
   const on = PW() && !giftMode; $('#pwywWrap').hidden = !on; if (!on) return;
   const c = live.charity, cost = live.pwyw.cost || 0, link = c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.name)}</a>` : esc(c.name || '');
-  $('#pwywWhy').innerHTML = cost ? `My cost is ${money(cost)} a bottle (the YETI bottle and stickers).${c.on ? ` Everything above that goes to ${link}.` : ''}` : '';
+  $('#pwywWhy').innerHTML = cost ? `Each bottle costs ${money(cost)} to make (the YETI bottle and stickers).${c.on ? ` Everything above that goes to ${link}.` : ''}` : '';
   const inp = $('#pwywAmt'); if (document.activeElement !== inp) inp.value = String(p.unitAfter);
   $('#pwywSug').textContent = `per bottle · suggested ${money(live.pwyw.suggested)}`;
-  const each = r2(Math.max(0, p.unitAfter - cost));
-  $('#pwywNote').innerHTML = !c.on ? 'Thank you!' : each > 0 ? `💛 ${money(each)} of each bottle goes to ${esc(c.name)}.` : cost && p.unitAfter < cost ? "That's under my cost, and that's okay. Thank you!" : 'That covers my cost. Thank you!';
 }
 $('#pwywAmt').addEventListener('input', (e) => { const v = e.target.value.replace(/[^0-9.]/g, ''); myAmount = v === '' ? null : v; renderBill(); });
 $('#pwywAmt').addEventListener('blur', (e) => { e.target.value = String(pwUnit()); });
@@ -721,6 +721,7 @@ let ticking = false;
 window.addEventListener('scroll', () => { if (ticking) return; ticking = true; requestAnimationFrame(() => { document.body.classList.toggle('scrolled', window.scrollY > 420); ticking = false; }); }, { passive: true });
 
 /* ---------- init ---------- */
+if (CFG.orderEndpoint) { document.body.classList.add('pricing-pending'); setTimeout(() => document.body.classList.remove('pricing-pending'), 5000); }   // hide the fallback price until the live price arrives (5s safety net)
 $('#name').value = state.name; $('#giftMessage').value = GIFT_DEFAULT;
 statRows(); customStatRows(); raceRows(); pillRows(); badgeRows(); renderBill(); renderEta(); renderRaised();
 
@@ -737,6 +738,7 @@ async function loadLive() {
     }
   } catch (e) {}
   if (!live.open && !giftMode) { const b = $('#closedBanner'); b.textContent = live.closedMessage || 'Orders are paused right now.'; b.hidden = false; }
+  document.body.classList.remove('pricing-pending');
   renderBill(); renderRaised(); layout && updateMeter();
 }
 

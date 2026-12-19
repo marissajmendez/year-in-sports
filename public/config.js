@@ -4,7 +4,7 @@
 window.BOTTLE_CONFIG = {
   shopName: "Year in Motion",
   tagline: "Design your custom stat bottle.",
-  price: 75, listPrice: 100, freeShipMin: 2,   // fallback display prices (Sheet is the real source)
+  price: 45, listPrice: 0, freeShipMin: 2,   // fallback display prices (Sheet is the real source)
   shipping: [
     { id: "pickup", label: "Local pickup (Austin, TX)", price: 0 },
     { id: "ship",   label: "Ship to me (USPS)",         price: 10 }
