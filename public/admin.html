@@ -104,11 +104,13 @@
 
     <h2 style="margin-top:28px">Gang sheet <small class="sub" style="font-size:13px;text-transform:none;letter-spacing:0">22" × 6" sheets, one compact block per person; a new row starts only when the width runs out · only Paid orders are ticked by default</small></h2>
     <p class="warn" id="unpaidWarn" hidden></p>
+    <p class="warn" id="heldNote" hidden></p>
     <div class="stats" id="stats"></div>
     <div class="bar">
       <label class="f" style="margin:0">Print resolution
         <select id="ppi" style="width:auto"><option value="300">300 dpi (print)</option><option value="200">200 dpi</option><option value="150">150 dpi (quick test)</option></select></label>
       <label class="chip" style="font-style:normal"><input type="checkbox" id="labels" style="width:auto"> order labels on preview</label>
+      <label class="chip" style="font-style:normal"><input type="checkbox" id="fitAll" style="width:auto"> fit everything (taller sheet)</label>
       <button id="dl">Download sheet (PNG)</button>
       <button class="btn alt" id="mark">Mark selected "On sheet"</button>
     </div>

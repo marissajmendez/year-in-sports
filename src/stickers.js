@@ -321,6 +321,7 @@ export function packBottles(bottles, { sheetW = 22, sheetH = 6, gap = 0, bottleG
   const boxes = [], usable = sheetW - margin * 2;
   const rank = (e) => (e.item.type === 'hero' ? 0 : e.item.type === 'spark' ? 2 : 1);
   const blocks = bottles.map((b) => {
+    if (b._blk) return b._blk;   // each bottle's block is worked out once
     const all = b.entries.map((e) => ({ ...e, w: e.item.w * e.scale + 0.12, h: e.item.h * e.scale + 0.12 }));
     const orders = [(x, y) => rank(x) - rank(y) || y.h - x.h || y.w - x.w, (x, y) => rank(x) - rank(y) || y.w * y.h - x.w * x.h, (x, y) => rank(x) - rank(y) || y.w - x.w || y.h - x.h];
     let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);   // fixed seed: same orders give the same sheet
@@ -332,7 +333,7 @@ export function packBottles(bottles, { sheetW = 22, sheetH = 6, gap = 0, bottleG
         for (const o of orders) { const r = maxRects([...all].sort(o), W, H, gap); if (r) { best = { W, H, r }; break; } }
         if (best) break;
       }
-      if (best) { const w = Math.max(...best.r.map((q) => q.x + q.it.w)), h = Math.max(...best.r.map((q) => q.y + q.it.h)); return { placed: best.r, w, h }; }
+      if (best) { const w = Math.max(...best.r.map((q) => q.x + q.it.w)), h = Math.max(...best.r.map((q) => q.y + q.it.h)); return (b._blk = { placed: best.r, w, h }); }
     }
     return { placed: all.map((e, i) => ({ it: e, x: 0, y: i * 2 })), w: minW, h: all.length * 2 };
   });

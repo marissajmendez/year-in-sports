@@ -177,28 +177,41 @@ async function setStatus(ids, status, autoSelect = false, received) {
   } catch (e) { flashMsg(e.message); }
 }
 
+let held = [];   // paid bottles that don't fit on this week's sheet yet
 function rebuild() {
-  const entries = [], bottles = [];
+  const all = [];
   orders.filter((o) => selected.has(o.orderId) && o.design).forEach((o) => {
     const lay = layoutBottle(buildItems(o.design)), mine = [];
     lay.placements.forEach((p) => mine.push({ orderId: o.orderId, item: p.item, scale: 1 }));   // every sticker prints at full size, whatever the preview shrank to
     lay.overflow.forEach((it) => mine.push({ orderId: o.orderId, item: it, scale: 1 }));
-    bottles.push({ orderId: o.orderId, entries: mine }); entries.push(...mine);
+    all.push({ orderId: o.orderId, entries: mine });
   });
+  // One 22" x 6" sheet per week: take bottles in order while they still fit in a single 6" row; the rest wait for the next sheet.
+  const fitAll = $('#fitAll') && $('#fitAll').checked, bottles = [];
+  held = [];
+  all.forEach((b) => {
+    if (fitAll) return bottles.push(b);
+    if (packBottles([...bottles, b]).height <= 6 + 1e-6) bottles.push(b); else held.push(b);
+  });
+  const entries = bottles.flatMap((b) => b.entries);
   const cap = Math.min(...entries.filter((e) => e.item.type === 'hero').map((e) => nameSize(e.item.name)));   // every name pill prints at the same size
   entries.forEach((e) => { if (e.item.type === 'hero' && Number.isFinite(cap)) e.item.nsCap = cap; });
   pack = packBottles(bottles);
-  const unpaid = orders.filter((o) => selected.has(o.orderId) && isUnpaid(o));
+  onSheet = new Set(bottles.map((b) => b.orderId));
+  const unpaid = orders.filter((o) => onSheet.has(o.orderId) && isUnpaid(o));
   const w = $('#unpaidWarn'); w.hidden = !unpaid.length; w.textContent = unpaid.length ? `${unpaid.length} selected order(s) are not marked Paid yet: ${unpaid.map((o) => o.orderId).join(', ')}. Don't print them until payment lands.` : '';
+  const h = $('#heldNote'); h.hidden = !held.length;
+  h.innerHTML = held.length ? `⏸ <b>${held.length} bottle${held.length === 1 ? '' : 's'} held for the next sheet</b> (no room left in this 6" row): ${held.map((b) => esc((orders.find((o) => o.orderId === b.orderId) || {}).bottleName || b.orderId)).join(', ')}. They stay ticked and will move up once earlier ones are marked "On sheet".` : '';
   const sq = pack.height * pack.sheetW, used = pack.boxes.reduce((a, b) => a + b.w * b.h, 0);
-  $('#stats').innerHTML = `<div><b>${selected.size}</b><span>orders</span></div><div><b>${entries.length}</b><span>stickers</span></div>
-    <div><b>22" × ${pack.height.toFixed(1)}"</b><span>sheet size (round up to the length you order)</span></div><div><b>${Math.round((used / sq) * 100)}%</b><span>filled</span></div>`;
+  $('#stats').innerHTML = `<div><b>${bottles.length}</b><span>bottles on this sheet${held.length ? ` (+${held.length} held)` : ''}</span></div><div><b>${entries.length}</b><span>stickers</span></div>
+    <div><b>22" × ${pack.height.toFixed(1)}"</b><span>sheet size</span></div><div><b>${Math.round((used / sq) * 100)}%</b><span>filled</span></div>`;
   draw();
-  window.__admin = { entries: entries.length, orders: selected.size, height: pack.height };
+  window.__admin = { entries: entries.length, orders: bottles.length, held: held.length, height: pack.height };
 }
+let onSheet = new Set();
 function draw() { if (pack) renderGang($('#sheet'), pack, 90, { labels: $('#labels').checked }); }
 
-$('#labels').onchange = draw; $('#showAll').onchange = renderOrders;
+$('#labels').onchange = draw; $('#fitAll').onchange = rebuild; $('#showAll').onchange = renderOrders;
 $('#reload').onclick = () => load().catch((e) => flashMsg(e.message));
 $('#dl').onclick = () => {
   if (!pack || !pack.boxes.length) return alert('Select at least one order first.');
@@ -207,7 +220,7 @@ $('#dl').onclick = () => {
   const c = document.createElement('canvas'); renderGang(c, pack, ppi);
   c.toBlob((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `gang-sheet-22x${Math.ceil(pack.height)}-${new Date().toISOString().slice(0, 10)}.png`; a.click(); }, 'image/png');
 };
-$('#mark').onclick = async () => { const ids = [...selected]; await setStatus(ids, 'On sheet'); flashMsg(`Marked ${ids.length} orders "On sheet".`); };
+$('#mark').onclick = async () => { const ids = [...onSheet]; if (!ids.length) return; await setStatus(ids, 'On sheet'); flashMsg(`Marked ${ids.length} orders "On sheet".`); };
 
 async function open() {
   key = $('#key').value.trim() || key;
