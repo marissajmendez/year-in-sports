@@ -35,8 +35,8 @@ var DEFAULTS = [
   ['PAY_WHAT_YOU_WANT', 'TRUE', 'TRUE = buyers choose their own price per bottle (PRICE and discount codes are not used)'],
   ['SUGGESTED_PRICE', 45, 'Pay what you want: the amount filled in for each bottle, USD'],
   ['COST_PER_BOTTLE', 25, 'Your cost per bottle (YETI bottle + stickers; packaging comes out of the shipping charge), shown to buyers. Anything above it goes to the charity'],
-  ['CHARITY_NAME', 'Back on My Feet', 'Charity that gets everything above your cost (blank = no charity)'],
-  ['CHARITY_URL', 'https://www.backonmyfeet.org/', 'Link to the charity'],
+  ['CHARITY_NAME', 'Gazelle Foundation', 'Charity that gets everything above your cost (blank = no charity)'],
+  ['CHARITY_URL', 'https://www.gazellefoundation.org/', 'Link to the charity'],
   ['CHARITY_END', '2027-01-15', 'Last day (YYYY-MM-DD) that orders count toward the donation. Blank = no end'],
   ['SITE_URL', '', 'Your live site address, e.g. https://yearinmotion.example.com/  — needed so gift links can be put in emails']
 ];

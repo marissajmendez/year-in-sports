@@ -14,7 +14,7 @@ window.BOTTLE_CONFIG = {
   // PAY WHAT YOU WANT + CHARITY: with the Sheet connected these come from its Settings tab (PAY_WHAT_YOU_WANT, SUGGESTED_PRICE,
   // COST_PER_BOTTLE, CHARITY_NAME, CHARITY_URL, CHARITY_END). The values here are only used for the ?demo preview.
   pwyw: { on: true, suggested: 45, cost: 25 },
-  charity: { name: "Back on My Feet", url: "https://www.backonmyfeet.org/" },
+  charity: { name: "Gazelle Foundation", url: "https://www.gazellefoundation.org/" },
   maxStickers: 20,                          // fallback (matches the Sheet); includes the name plate
   // Demo mode only (no orderEndpoint): codes the preview accepts. Live codes come from the Sheet.
   demoCodes: { FRIENDS25: { percent: 25 } },

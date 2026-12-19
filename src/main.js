@@ -337,8 +337,8 @@ $('#pwywAmt').addEventListener('blur', (e) => { e.target.value = String(pwUnit()
 function renderRaised() {
   const c = live.charity, el = $('#raised'); el.hidden = !c.on || giftMode; if (el.hidden) return;
   const name = c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.name)}</a>` : esc(c.name);
-  el.innerHTML = c.raised > 0 ? `<b>💛 ${money(c.raised)} raised</b> for ${name} from ${c.bottles} bottle${c.bottles === 1 ? '' : 's'} so far. Pay what feels right; everything above my cost goes to them.`
-    : `<b>💛 Pay what feels right.</b> Everything above my cost goes to ${name}.`;
+  el.innerHTML = c.raised > 0 ? `<b>💛 ${money(c.raised)} raised</b> for ${name} from ${c.bottles} bottle${c.bottles === 1 ? '' : 's'} so far. Pay what feels right; everything above cost goes to them.`
+    : `<b>💛 Pay what feels right.</b> Everything above cost goes to ${name}.`;
 }
 
 let orderInView = false;
