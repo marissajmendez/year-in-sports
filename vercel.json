@@ -1,6 +1,19 @@
 {
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "yearinsports.marissajmendez.com"
+        }
+      ],
+      "destination": "https://yearinmotion.marissajmendez.com/:path*",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/r/:code",
