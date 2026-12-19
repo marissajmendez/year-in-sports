@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Orders &amp; gang sheet</title>
+<title>Orders &amp; gang sheet · Year in Motion</title>
 <link rel="stylesheet" href="style.css">
 <style>
 .wrap{max-width:1180px;margin:0 auto;padding:18px 14px 80px}
@@ -25,6 +25,7 @@
 #sheet{width:100%;height:auto;border:1px solid var(--line);border-radius:10px;background:repeating-conic-gradient(#f4f4f4 0 25%,#fff 0 50%) 0 0/16px 16px}
 .tag{font:700 11px 'Inter';padding:3px 8px;border-radius:99px;background:#eee;text-transform:uppercase;letter-spacing:.05em}
 .tag.Paid{background:#d9f2d5}.tag.Payment-pending{background:#fde9b8}.tag.Cancelled{background:#f5d0cc}
+.oc .recv{width:6em;padding:5px 8px;font-size:14px}
 .ctl{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0}.ctl .f{margin:0 0 10px;min-width:120px}
 .codes{width:100%;border-collapse:collapse;font-size:14px}.codes td,.codes th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
 .warn{background:#fff3e8;border:1px solid #f5cfa6;border-radius:10px;padding:8px 10px;font-size:13px;color:#8a4a10}
@@ -61,6 +62,22 @@
         <label class="f">Max stickers per bottle<input id="sMaxSt" inputmode="numeric"></label>
         <label class="f">Site address <em>(so gift links can be emailed)</em><input id="sSite" placeholder="https://yourdomain.com/"></label>
         <button class="btn" id="saveSettings" style="align-self:flex-end;margin-bottom:10px">Save</button>
+      </div>
+      <h3 style="margin:10px 0 6px;font:800 18px 'Fraunces';text-transform:uppercase">Pay what you want &amp; charity</h3>
+      <div class="stats" id="charityStats"></div>
+      <div class="ctl">
+        <label class="chip" style="font-style:normal"><input type="checkbox" id="sPwyw" style="width:auto"> pay what you want</label>
+        <label class="f">Suggested ($)<input id="sSug" inputmode="decimal"></label>
+        <label class="f">Your cost per bottle ($)<input id="sCost" inputmode="decimal"></label>
+        <label class="f">Charity <em>(blank = none)</em><input id="sCharity"></label>
+        <label class="f">Charity link<input id="sCharityUrl" placeholder="https://"></label>
+        <label class="f">Last day that counts<input id="sCharityEnd" type="date"></label>
+        <button class="btn" id="saveCharity" style="align-self:flex-end;margin-bottom:10px">Save</button>
+      </div>
+      <details style="margin:0 0 12px"><summary>Per-order donation breakdown</summary><table class="codes" id="charityRows"></table></details>
+      <div class="ctl">
+        <label class="f" style="min-width:280px">Donation receipt link <em>(optional, goes in the email)</em><input id="receipt" placeholder="https://"></label>
+        <button class="btn alt" id="thanks" style="align-self:flex-end;margin-bottom:10px">Email thank-yous</button>
       </div>
       <h3 style="margin:10px 0 6px;font:800 18px 'Fraunces';text-transform:uppercase">Discount codes</h3>
       <table class="codes" id="codes"></table>

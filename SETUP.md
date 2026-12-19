@@ -39,3 +39,12 @@ Enter the admin key (kept for that browser tab only; 5 wrong tries locks it for 
 
 ## Run the tests
 `npm test` runs the backend under a stand-in for Google's services (35 checks: pricing, codes, expiry, pause, cap, lockout, injection).
+
+## Pay what you want + charity (December 2026)
+New Settings rows (they work with their defaults even if the rows are missing; add a row to change one):
+`PAY_WHAT_YOU_WANT` (TRUE), `SUGGESTED_PRICE` (35), `COST_PER_BOTTLE` (18), `CHARITY_NAME` (Back on My Feet), `CHARITY_URL`, `CHARITY_END` (2027-01-15).
+- Buyers type their own price per bottle; discount codes and PRICE are not used while it's on.
+- In admin, type what actually arrived in Venmo next to **Mark paid**. Blank = the total due.
+- Donation per paid order = received − shipping − COST_PER_BOTTLE × bottles (never below 0). Orders placed after CHARITY_END don't count, and the charity text disappears.
+- The site shows the running total (totals only). Admin shows the amount to transfer, a per-order breakdown, and **Email thank-yous** (once; it asks before sending again).
+- Preview the whole flow without placing a real order: add `?demo` to the site address.

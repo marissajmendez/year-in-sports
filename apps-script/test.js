@@ -1,4 +1,6 @@
-const { create } = require('./harness');
+const base = require('./harness');
+// These tests cover the fixed-price flow, so pay what you want is switched off here (see test-charity.js for it).
+const create = (...a) => { const h = base.create(...a); h.run("setSetting_('PAY_WHAT_YOU_WANT', 'FALSE')"); return h; };
 const assert = require('assert');
 let pass = 0; const t = (name, fn) => { try { fn(); pass++; console.log('  ✓', name); } catch (e) { console.log('  ✗', name, '\n   ', e.message); process.exitCode = 1; } };
 const design = (extra = {}) => ({ name: 'Jordan', year: '2026', stats: [{ key: 'distance', label: 'Total distance', unit: 'mi', value: '1200', on: true }], customStats: [], races: [{ dist: '13.1', place: 'Austin' }], pills: [{ text: 'Run with joy', on: true }], customBadges: [], ...extra });

@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node apps-script/test.js"
+    "test": "node apps-script/test.js; node apps-script/test-charity.js"
   },
   "keywords": [],
   "author": "",

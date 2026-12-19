@@ -92,6 +92,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--ink);background:#fff}
 .eta{background:#f3efe8;border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:12px}
 .eta b{font-weight:700}
 .codebox{display:flex;gap:8px;align-items:flex-end;margin-bottom:6px}
+.codebox[hidden]{display:none}
 .apply{border:0;border-radius:12px;background:var(--ink);color:#fff;font:800 16px 'Fraunces';letter-spacing:.05em;text-transform:uppercase;padding:0 16px;height:46px;margin-bottom:0;cursor:pointer}
 .codemsg{font-size:14px;font-weight:600;margin:0 0 8px}.codemsg.ok{color:#2c5a22}.codemsg.bad{color:#b3261e}
 .bill{border:1.5px solid var(--ink);border-radius:14px;padding:6px 14px;margin:10px 0 16px}
@@ -380,3 +381,12 @@ body.gift-mode #perk{display:none!important}
 .ok{color:#2f6b4f;font:600 14px 'Inter';margin:10px 0 0;text-align:center}
 
 .arow .al{flex:1;font:600 13px 'Inter';text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.arow .x:disabled{opacity:.25}
+
+/* pay what you want + charity tracker */
+.pwyw .pwamt{display:flex;align-items:center;gap:8px;margin:8px 0 6px}
+.pwyw .pwamt .cur{font:600 26px 'Fraunces',Georgia,serif}
+.pwyw .pwamt input{width:6.5em;font:600 24px 'Fraunces',Georgia,serif;padding:8px 10px}
+.pwyw .pwamt small{color:var(--mut);font-size:13px}
+.intro .raised{display:inline-block;background:var(--accent-soft);border-radius:14px;padding:10px 14px;font-size:15px;margin:4px 0 12px}
+.intro .raised a{color:inherit}
+.pwyw a{color:inherit}

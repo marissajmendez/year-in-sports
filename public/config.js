@@ -2,7 +2,7 @@
 // When the Google Sheet is connected (orderEndpoint), PRICE / SHIPPING / ORDERS_OPEN / MAX_STICKERS come from the
 // Sheet's "Settings" tab and the numbers below are only fallbacks. Discount codes live in the Sheet's "Codes" tab.
 window.BOTTLE_CONFIG = {
-  shopName: "Your Year in Sports",
+  shopName: "Year in Motion",
   tagline: "Design your custom stat bottle.",
   price: 75, listPrice: 100, freeShipMin: 2,   // fallback display prices (Sheet is the real source)
   shipping: [
@@ -11,7 +11,11 @@ window.BOTTLE_CONFIG = {
   ],
   // RESERVE MODE (pre-order): people reserve now, pay later once Strava's Year in Sport is out. When the Sheet is connected these come from its Settings tab.
   reserve: { on: false, price: 75, fullPrice: 100, deadline: "December 15", eta: "December 10", pricePoints: [], freeShipMin: 2, bonusMin: 0, bonusText: "" },
-  maxStickers: 14,                          // fallback; includes the name plate
+  // PAY WHAT YOU WANT + CHARITY: with the Sheet connected these come from its Settings tab (PAY_WHAT_YOU_WANT, SUGGESTED_PRICE,
+  // COST_PER_BOTTLE, CHARITY_NAME, CHARITY_URL, CHARITY_END). The values here are only used for the ?demo preview.
+  pwyw: { on: true, suggested: 35, cost: 18 },
+  charity: { name: "Back on My Feet", url: "https://www.backonmyfeet.org/" },
+  maxStickers: 20,                          // fallback (matches the Sheet); includes the name plate
   // Demo mode only (no orderEndpoint): codes the preview accepts. Live codes come from the Sheet.
   demoCodes: { FRIENDS25: { percent: 25 } },
   pay: {
@@ -29,7 +33,7 @@ window.BOTTLE_CONFIG = {
   intro: {
     eyebrow: "Handmade · Made to order",
     title: "Every activity counts.",
-    body: "Strava's Year in Sport is out. Order now and pay by Venmo. Your bottle ships about 3 weeks after payment.",
+    body: "Strava's Year in Sport is out. Design your bottle, pay what feels right by Venmo, and it ships about 3 weeks after payment.",
     // the flip-sign line, shown at the very bottom of the page
     tagline: { before: "No matter the distance or miles apart,", words: ["running", "biking", "lifting", "gym", "yoga", "Pilates"], after: "friends are always close at heart." }
   },

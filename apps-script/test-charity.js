@@ -1,0 +1,46 @@
+// Pay what you want + charity tally. Run: node apps-script/test-charity.js
+const { create } = require('./harness');
+const assert = require('assert');
+let pass = 0; const t = (name, fn) => { try { fn(); pass++; console.log('  ✓', name); } catch (e) { console.log('  ✗', name, '\n   ', e.message); process.exitCode = 1; } };
+const design = () => ({ name: 'Jordan', year: '2026', stats: [], customStats: [], races: [{ dist: '13.1', place: 'Austin' }], pills: [], customBadges: [] });
+const order = (o = {}) => ({ action: 'order', order: { customerName: 'Jo R', email: 'jo@example.com', shippingId: 'pickup', policiesAccepted: true, payMethod: 'venmo', bottles: [{ bottleName: 'Jordan', design: design() }], gifts: 0, ...o } });
+const K = 'secret-key', rows = (s) => s.sheets.Orders.rows.slice(1);
+const paid = (s, id, received) => s.post({ action: 'status', key: K, orderIds: [id], status: 'Paid', received });
+
+console.log('Pay what you want');
+let s = create();
+t('on by default: config has suggested $35, cost $18, charity Back on My Feet', () => { const c = s.get({ action: 'config' }); assert.equal(c.pwyw.on, true); assert.equal(c.pwyw.suggested, 35); assert.equal(c.pwyw.cost, 18); assert.equal(c.charity.on, true); assert.equal(c.charity.name, 'Back on My Feet'); assert.equal(c.charity.raised, 0); });
+t('no amount → suggested $35', () => { const r = s.post(order()); assert.equal(r.ok, true, r.error); assert.equal(r.pricing.total, 35); assert.equal(r.pricing.donation, 17); });
+t('chosen $50 per bottle, 2 bottles ship free (FREE_SHIP_MIN 2) → $100', () => { const r = s.post(order({ email: 'a@example.com', amount: 50, shippingId: 'ship', address: '1 Main St, Austin, TX 78701', bottles: [{ bottleName: 'A', design: design() }, { bottleName: 'B', design: design() }] })); assert.equal(r.pricing.unit, 50); assert.equal(r.pricing.total, 100); assert.equal(r.pricing.donation, 64); });
+t('below cost is allowed, donation is 0', () => { const r = s.post(order({ email: 'b@example.com', amount: 10 })); assert.equal(r.pricing.total, 10); assert.equal(r.pricing.donation, 0); });
+t('nonsense amounts are clamped ($0 → suggested, huge → $500, cents kept)', () => { assert.equal(s.post(order({ email: 'c@example.com', amount: 0 })).pricing.unit, 35); assert.equal(s.post(order({ email: 'd@example.com', amount: 99999 })).pricing.unit, 500); assert.equal(s.post(order({ email: 'e@example.com', amount: '22.555' })).pricing.unit, 22.56); });
+t('discount codes are ignored', () => { const r = s.post(order({ email: 'f@example.com', amount: 40, code: 'FRIENDS25' })); assert.equal(r.ok, true); assert.equal(r.pricing.total, 40); });
+t('email shows your price and the charity share', () => { const m = s.mails.find((x) => x.to === 'jo@example.com'); assert.ok(/your price/.test(m.body)); assert.ok(/Goes to Back on My Feet: \$17\.00/.test(m.body)); assert.ok(/Year in Motion/.test(m.subject)); });
+
+console.log('Charity tally');
+s = create();
+const o1 = s.post(order({ email: 'p1@example.com', amount: 35 }));                                                                   // pays 40 on Venmo
+const o2 = s.post(order({ email: 'p2@example.com', amount: 30, shippingId: 'ship', address: '1 Main St, Austin, TX 78701', gifts: 1, giftFriends: [{ name: 'Sam', contact: 'sam@example.com' }] }));   // 2 bottles at $30, shipping free with 2+
+const o3 = s.post(order({ email: 'p3@example.com', amount: 50 }));                                                                   // never pays
+t('unpaid orders count for nothing', () => assert.equal(s.get({ action: 'config' }).charity.raised, 0));
+t('mark paid with the amount received; stored once per order', () => { paid(s, o1.orderId, 40); const r = rows(s).find((x) => x[0] === o1.orderId); assert.equal(r[37], 40); assert.equal(s.sheets.Orders.rows[0][37], 'Amount received'); });
+t('paid without an amount falls back to the total due', () => { paid(s, o2.orderIds[1]); const c = s.post({ action: 'admin_state', key: K }).charity; const c2 = c.carts.find((x) => x.cartId === o2.orderId); assert.equal(c2.paid, 60); assert.equal(c2.donation, 60 - 0 - 36); });
+t('raised = (40 − 18) + (60 − 36) = $46, 3 bottles, public shows totals only', () => { const c = s.get({ action: 'config' }).charity; assert.equal(c.raised, 46); assert.equal(c.bottles, 3); assert.ok(!/p1@|p2@|carts/.test(JSON.stringify(c))); });
+t('cancelling a paid order removes it', () => { s.post({ action: 'status', key: K, orderIds: [o1.orderId], status: 'Cancelled' }); assert.equal(s.get({ action: 'config' }).charity.raised, 24); s.post({ action: 'status', key: K, orderIds: [o1.orderId], status: 'Paid' }); });
+t('shipped orders still count', () => { s.post({ action: 'status', key: K, orderIds: [o1.orderId], status: 'Shipped' }); assert.equal(s.get({ action: 'config' }).charity.raised, 46); });
+t('bad amount refused', () => assert.equal(paid(s, o3.orderId, 'abc').ok, false));
+t('orders placed after CHARITY_END do not count, and charity turns off', () => { s.post({ action: 'set_setting', key: K, name: 'CHARITY_END', value: '2020-01-01' }); const c = s.get({ action: 'config' }); assert.equal(c.charity.on, false); assert.equal(c.charity.raised, 0); const r = s.post(order({ email: 'late@example.com', amount: 40 })); assert.equal(r.pricing.donation, 0); s.post({ action: 'set_setting', key: K, name: 'CHARITY_END', value: '2999-01-15' }); });
+t('blank CHARITY_NAME = no charity', () => { const s2 = create(); s2.post({ action: 'set_setting', key: K, name: 'CHARITY_NAME', value: '' }); assert.equal(s2.get({ action: 'config' }).charity.on, false); });
+
+console.log('Thank-you emails');
+t('needs the admin key', () => assert.equal(s.post({ action: 'charity_thanks', key: 'nope' }).ok, false));
+t('one email per paid buyer with the total and receipt link; unpaid buyers skipped', () => {
+  const before = s.mails.length, r = s.post({ action: 'charity_thanks', key: K, receipt: 'https://example.org/receipt' }); assert.equal(r.ok, true, r.error); assert.equal(r.sent, 2);
+  const m = s.mails.slice(before); assert.deepEqual(m.map((x) => x.to).sort(), ['p1@example.com', 'p2@example.com']); assert.ok(/raised \$46/.test(m[0].subject)); assert.ok(/example\.org\/receipt/.test(m[0].body));
+});
+t('refuses to send twice unless asked again', () => { const r = s.post({ action: 'charity_thanks', key: K }); assert.equal(r.ok, false); assert.equal(r.already, true); });
+t('non-https receipt links are dropped', () => { const before = s.mails.length; s.post({ action: 'charity_thanks', key: K, again: true, receipt: 'javascript:alert(1)' }); assert.ok(!/javascript/.test(s.mails.slice(before).map((m) => m.body).join(''))); });
+
+console.log('Reserve mode still wins over pay what you want');
+t('reserve on → reserve price, no pwyw', () => { const s3 = create(); s3.post({ action: 'set_setting', key: K, name: 'RESERVE_MODE', value: 'TRUE' }); assert.equal(s3.get({ action: 'config' }).pwyw.on, false); assert.equal(s3.post(order({ amount: 5 })).pricing.unit, 85); });
+console.log(`\n${pass} passed`);

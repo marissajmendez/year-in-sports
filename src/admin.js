@@ -40,6 +40,12 @@ function renderControls() {
   const s = server.settings;
   $('#openToggle').checked = s.open;
   $('#openInfo').textContent = reservedTally() + `${server.openCount} open order${server.openCount === 1 ? '' : 's'} (not yet shipped/cancelled)` + (s.open && s.maxOpenOrders && server.openCount >= s.maxOpenOrders ? ' — auto-paused: limit reached' : '');
+  const ch = server.charity || {};
+  if (ch.name !== undefined) {
+    $('#charityStats').innerHTML = `<div><b>${money(ch.raised || 0)}</b><span>to transfer to ${esc(ch.name || 'charity')}</span></div><div><b>${ch.bottles || 0}</b><span>paid bottles</span></div><div><b>${ch.orders || 0}</b><span>paid orders</span></div><div><b>${esc(ch.end || '—')}</b><span>last day that counts${ch.on ? '' : ' · charity off'}</span></div>` + (server.thanked ? `<div><b>✓</b><span>thank-yous sent ${esc(server.thanked.slice(0, 10))}</span></div>` : '');
+    $('#charityRows').innerHTML = '<tr><th>Order</th><th>Buyer</th><th>Bottles</th><th>Paid</th><th>Shipping</th><th>Donation</th></tr>' + (ch.carts || []).map((c) => `<tr><td>${esc(c.cartId)}</td><td>${esc(c.name)}</td><td>${c.bottles}</td><td>${money(c.paid)}${c.received === '' ? ' <i>(total due, not entered)</i>' : ''}</td><td>${money(c.shipping)}</td><td><b>${money(c.donation)}</b></td></tr>`).join('');
+  }
+  $('#sPwyw').checked = !!s.pwyw; $('#sSug').value = s.suggested ?? ''; $('#sCost').value = s.cost ?? ''; $('#sCharity').value = s.charityName || ''; $('#sCharityUrl').value = s.charityUrl || ''; $('#sCharityEnd').value = s.charityEnd || '';
   $('#sPrice').value = s.price; $('#sShip').value = s.shippingCost; $('#sMaxOpen').value = s.maxOpenOrders; $('#sMaxSt').value = s.maxStickers; $('#sSite').value = s.siteUrl || '';
   $('#codes').innerHTML = '<tr><th>Code</th><th>% off</th><th>Expires</th><th>Used</th><th>Active</th></tr>' + server.codes.map((c) =>
     `<tr><td><b>${esc(c.code)}</b></td><td>${c.percent}%</td><td>${esc(c.expires || '—')}</td><td>${c.used}</td><td><input type="checkbox" data-code="${esc(c.code)}" ${c.active ? 'checked' : ''} style="width:auto"></td></tr>`).join('');
@@ -59,6 +65,23 @@ $('#saveSettings').onclick = async () => {
     flashMsg('Settings saved'); await load();
   } catch (e) { flashMsg(e.message); }
 };
+$('#saveCharity').onclick = async () => {
+  try {
+    for (const [n, id] of [['SUGGESTED_PRICE', '#sSug'], ['COST_PER_BOTTLE', '#sCost']]) { const v = Number($(id).value); if (!(v >= 0)) throw new Error('Enter valid numbers'); await api('set_setting', { name: n, value: v }); }
+    await api('set_setting', { name: 'PAY_WHAT_YOU_WANT', value: $('#sPwyw').checked ? 'TRUE' : 'FALSE' });
+    await api('set_setting', { name: 'CHARITY_NAME', value: $('#sCharity').value.trim() });
+    await api('set_setting', { name: 'CHARITY_URL', value: $('#sCharityUrl').value.trim() });
+    await api('set_setting', { name: 'CHARITY_END', value: $('#sCharityEnd').value });
+    flashMsg('Saved'); await load();
+  } catch (e) { flashMsg(e.message); }
+};
+$('#thanks').onclick = async () => {
+  const ch = (server && server.charity) || {};
+  if (!confirm(`Email a thank-you to every paid buyer (${ch.orders || 0} orders) saying together they raised ${money(ch.raised || 0)} for ${ch.name}?`)) return;
+  const send = async (again) => api('charity_thanks', { receipt: $('#receipt').value.trim(), again });
+  try { const r = await send(false); flashMsg(`Sent ${r.sent} thank-you emails.`); await load(); }
+  catch (e) { if (/already sent/.test(e.message) && confirm(e.message + ' Send them again?')) { try { const r = await send(true); flashMsg(`Sent ${r.sent} thank-you emails.`); await load(); } catch (x) { flashMsg(x.message); } } else flashMsg(e.message); }
+};
 $('#addCode').onclick = async () => {
   try { await api('save_code', { code: { code: $('#nCode').value, percent: $('#nPct').value, active: true, expires: $('#nExp').value } }); $('#nCode').value = $('#nPct').value = $('#nExp').value = ''; flashMsg('Code saved'); await load(); } catch (e) { flashMsg(e.message); }
 };
@@ -67,7 +90,8 @@ const sameCart = (o) => orders.filter((x) => (x.cartId || x.orderId) === (o.cart
 const cartTag = (o) => (sameCart(o).length > 1 ? ` <i>(bottle ${o.bottleNo || sameCart(o).indexOf(o) + 1} of ${sameCart(o).length} in ${esc(o.cartId)})</i>` : '');
 function priceText(o) {
   const per = o.code ? `${money(o.originalPrice)} − ${money(o.discount)} (${esc(o.code)})` : money(o.originalPrice || 0);
-  return o.total !== '' && o.total !== undefined ? `${per} + ${money(o.shippingCost || 0)} ship = <b>${money(o.total)}</b>${sameCart(o).length > 1 ? ' (whole order)' : ''}` : `${per} each (order total is on its first bottle)`;
+  const recv = o.amountReceived !== '' && o.amountReceived !== undefined && o.amountReceived !== null ? ` · received <b>${money(o.amountReceived)}</b>` : '';
+  return o.total !== '' && o.total !== undefined ? `${per} + ${money(o.shippingCost || 0)} ship = <b>${money(o.total)}</b>${sameCart(o).length > 1 ? ' (whole order)' : ''}${recv}` : `${per} each (order total is on its first bottle)`;
 }
 function giftCard(o) {
   const d = document.createElement('div'); d.className = 'oc';
@@ -76,7 +100,7 @@ function giftCard(o) {
     <small>${esc(o.orderId)}${cartTag(o)} · from ${esc(o.customerName)} (${esc(o.email)})<br>${priceText(o)}<br>Gift shipping already paid. Won't be printed until they enter their stats.</small>`;
   const row = document.createElement('div'); row.className = 'ctl';
   if (link) { const b = document.createElement('button'); b.className = 'btn'; b.style.padding = '6px 12px'; b.textContent = 'Copy gift link'; b.onclick = () => navigator.clipboard.writeText(link).then(() => (b.textContent = 'Copied ✓')); row.appendChild(b); }
-  if (isUnpaid(o)) { const b = document.createElement('button'); b.className = 'btn'; b.style.padding = '6px 12px'; b.textContent = 'Mark paid'; b.onclick = () => setStatus([o.orderId], 'Paid'); row.appendChild(b); }
+  if (isUnpaid(o)) paidControls(o, row);
   d.appendChild(row); return d;
 }
 
@@ -97,7 +121,7 @@ function renderOrders() {
     const sel = document.createElement('select'); sel.innerHTML = STATUSES.map((s) => `<option ${s === o.status ? 'selected' : ''}>${s}</option>`).join('');
     sel.onchange = async () => { await setStatus([o.orderId], sel.value); };
     row.appendChild(sel);
-    if (isUnpaid(o)) { const b = document.createElement('button'); b.className = 'btn'; b.style.padding = '6px 12px'; b.textContent = 'Mark paid'; b.onclick = () => setStatus([o.orderId], 'Paid', true); row.appendChild(b); }
+    if (isUnpaid(o)) paidControls(o, row, true);
     d.appendChild(row);
     const det = document.createElement('details'); det.innerHTML = `<summary>${o.stickerCount} stickers — what to make</summary><pre>${esc(o.stickerSummary || '')}</pre>`; d.appendChild(det);
     d.querySelector('input').onchange = (e) => { e.target.checked ? selected.add(o.orderId) : selected.delete(o.orderId); d.classList.toggle('sel', e.target.checked); rebuild(); };
@@ -106,10 +130,19 @@ function renderOrders() {
   if (!g.children.length) g.innerHTML = '<p class="sub">No open orders yet.</p>';
 }
 
-async function setStatus(ids, status, autoSelect = false) {
+// "Mark paid" with the amount that actually arrived in Venmo (pay what you want). Defaults to the total due.
+function paidControls(o, row, autoSelect) {
+  const head = sameCart(o).find((x) => x.total !== '' && x.total !== undefined) || o;
+  const lab = document.createElement('label'); lab.className = 'sub'; lab.style.margin = '0'; lab.textContent = 'Received $ ';
+  const inp = document.createElement('input'); inp.className = 'recv'; inp.inputMode = 'decimal'; inp.value = head.total !== '' && head.total !== undefined ? head.total : ''; lab.appendChild(inp); row.appendChild(lab);
+  const b = document.createElement('button'); b.className = 'btn'; b.style.padding = '6px 12px'; b.textContent = 'Mark paid';
+  b.onclick = () => { const v = inp.value.trim(); if (v !== '' && !(Number(v) >= 0)) return flashMsg('Enter the amount received as a number.'); setStatus([o.orderId], 'Paid', autoSelect, v); };
+  row.appendChild(b);
+}
+async function setStatus(ids, status, autoSelect = false, received) {
   ids = [...ids];
   try {
-    if (CFG.orderEndpoint) await api('status', { orderIds: ids, status });
+    if (CFG.orderEndpoint) await api('status', { orderIds: ids, status, received: received === undefined ? '' : received });
     const hit = new Set(ids);
     if (status === 'Paid') orders.filter((o) => ids.includes(o.orderId)).forEach((o) => sameCart(o).forEach((x) => isUnpaid(x) && hit.add(x.orderId)));
     orders.forEach((o) => hit.has(o.orderId) && (o.status = status));
@@ -118,6 +151,8 @@ async function setStatus(ids, status, autoSelect = false) {
     if (status === 'Paid') ids.forEach((id) => { const o = orders.find((x) => x.orderId === id); if (o && o.design) selected.add(id); });
     if (status === 'Cancelled') ids.forEach((id) => selected.delete(id));
     if (server) { server.openCount = orders.filter((o) => !['Shipped', 'Cancelled'].includes(o.status)).length; renderControls(); }
+    if (received !== undefined && received !== '') { const head = orders.find((x) => ids.includes(x.orderId) && x.total !== '') || orders.find((x) => x.orderId === ids[0]); if (head) head.amountReceived = Number(received); }
+    if (CFG.orderEndpoint && status === 'Paid') { try { server = await api('admin_state'); renderControls(); } catch (e) {} }
     renderOrders(); rebuild();
   } catch (e) { flashMsg(e.message); }
 }

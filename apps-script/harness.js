@@ -25,7 +25,7 @@ function create(adminKey = 'secret-key') {
     MailApp: { sendEmail: (to, subject, body) => mails.push(typeof to === 'object' ? { to: to.to, subject: to.subject, body: to.body, htmlBody: to.htmlBody, inline: to.inlineImages } : { to, subject, body }) },
     Session: { getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' }), getScriptTimeZone: () => 'America/Chicago' },
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (t) => ({ t, setMimeType() { return this; } }) },
-    Utilities: { getUuid: () => require('crypto').randomUUID(), base64Decode: (b) => Array.from(Buffer.from(b, 'base64')), newBlob: (bytes, type, name) => ({ bytes, type, name }), formatDate: (d) => d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' }) },
+    Utilities: { getUuid: () => require('crypto').randomUUID(), base64Decode: (b) => Array.from(Buffer.from(b, 'base64')), newBlob: (bytes, type, name) => ({ bytes, type, name }), formatDate: (d, tz, f) => (f === 'yyyy-MM-dd' ? d.toISOString().slice(0, 10) : d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })) },
     Logger: { log() {} }, console,
   };
   vm.createContext(ctx);
