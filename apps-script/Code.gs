@@ -545,7 +545,7 @@ function setStatus_(ids, status, received) {
     var hit = ids.indexOf(r[0]) >= 0 || (status === 'Paid' && carts[r[24] || r[0]] && (r[2] === 'Payment pending' || r[2] === 'Reserved'));
     if (!hit) return;
     sh.getRange(i + 2, 3).setValue(status);
-    if (status === 'Paid') sh.getRange(i + 2, 4).setValue(new Date().toISOString());
+    if (status === 'Paid' && !r[3]) sh.getRange(i + 2, 4).setValue(new Date().toISOString());   // keep the first paid time when only fixing the amount
   });
   return { ok: true };
 }

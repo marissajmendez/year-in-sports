@@ -121,7 +121,7 @@ function renderOrders() {
     const sel = document.createElement('select'); sel.innerHTML = STATUSES.map((s) => `<option ${s === o.status ? 'selected' : ''}>${s}</option>`).join('');
     sel.onchange = async () => { await setStatus([o.orderId], sel.value); };
     row.appendChild(sel);
-    if (isUnpaid(o)) paidControls(o, row, true);
+    if (isUnpaid(o)) paidControls(o, row, true); else if (paid) fixAmount(o, row);
     d.appendChild(row);
     const det = document.createElement('details'); det.innerHTML = `<summary>${o.stickerCount} stickers — what to make</summary><pre>${esc(o.stickerSummary || '')}</pre>`; d.appendChild(det);
     d.querySelector('input').onchange = (e) => { e.target.checked ? selected.add(o.orderId) : selected.delete(o.orderId); d.classList.toggle('sel', e.target.checked); rebuild(); };
@@ -146,6 +146,18 @@ function paidControls(o, row, autoSelect) {
     c.onclick = () => { const head = sameCart(o).find((x) => x.total !== '' && x.total !== undefined) || o; const v = (cost * items + Number(head.shippingCost || 0)).toFixed(2); inp.value = v; setStatus([o.orderId], 'Paid', autoSelect, v); };
     row.appendChild(c);
   }
+}
+// For orders already marked paid: correct the amount received (e.g. friends who paid only the cost, so no donation).
+function fixAmount(o, row) {
+  if (!(server && server.settings && server.settings.pwyw)) return;
+  const head = sameCart(o).find((x) => x.total !== '' && x.total !== undefined) || o;
+  if (head !== o) return;   // the amount lives on the order's first bottle
+  const lab = document.createElement('label'); lab.className = 'sub'; lab.style.margin = '0'; lab.textContent = 'Received $ ';
+  const inp = document.createElement('input'); inp.className = 'recv'; inp.inputMode = 'decimal'; inp.value = o.amountReceived !== '' && o.amountReceived != null ? o.amountReceived : (o.total ?? ''); lab.appendChild(inp); row.appendChild(lab);
+  const save = (v) => { if (!(Number(v) >= 0) || v === '') return flashMsg('Enter the amount received as a number.'); setStatus([o.orderId], o.status, false, v); };
+  const b = document.createElement('button'); b.className = 'btn alt'; b.style.padding = '6px 12px'; b.textContent = 'Update'; b.onclick = () => save(inp.value.trim()); row.appendChild(b);
+  const cost = Number(server.settings.cost || 0), n = sameCart(o).filter((x) => x.design || x.kind === 'Gift').length || 1;
+  if (cost > 0) { const c = document.createElement('button'); c.className = 'btn alt'; c.style.padding = '6px 12px'; c.textContent = 'At cost'; c.title = 'No donation: received = cost per bottle plus shipping'; c.onclick = () => save((cost * n + Number(o.shippingCost || 0)).toFixed(2)); row.appendChild(c); }
 }
 async function setStatus(ids, status, autoSelect = false, received) {
   ids = [...ids];
