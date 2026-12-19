@@ -179,7 +179,7 @@ function charityThanks_(body) {
     var to = String(c.email || '').toLowerCase(); if (!to || seen[to]) return; seen[to] = 1;
     try {
       mail_(to, '💛 Together we raised ' + total + ' for ' + s.charityName,
-        'Hi ' + firstName_(c.name) + ',\n\nThank you for ordering a Year in Motion bottle. Everything above my cost went to ' + s.charityName + ', and together ' + t.bottles + ' bottle' + (t.bottles === 1 ? '' : 's') + ' raised ' + total + '.' +
+        'Hi ' + firstName_(c.name) + ',\n\nThank you for ordering a Year in Motion bottle. Everything above the $' + s.cost + ' cost of materials went to ' + s.charityName + ', and together ' + t.bottles + ' bottle' + (t.bottles === 1 ? '' : 's') + ' raised ' + total + '.' +
         (receipt ? '\n\nHere is the donation receipt: ' + receipt : '') +
         '\n\nThank you for being part of it, and for every mile this year.\n\nMarissa');
       sent++;
@@ -408,7 +408,7 @@ function createOrder_(o) {
       mail_(email, subj,
         'Thanks, ' + first + '!' + (nOwn > 0 ? '\n\nYour order is in.' : '') +
         '\n\nTo start your ' + (p.count > 1 ? 'order' : 'bottle') + ', send $' + p.total.toFixed(2) + ' to ' + payTo + ' and put ' + cartId + ' in the note. Your bottle starts once payment arrives, and ships about 3 weeks later.' +
-        (p.pwyw ? '\n\nYou chose $' + p.unit.toFixed(2) + ' per bottle. My cost is $' + settings.cost.toFixed(2) + ' a bottle' + (p.donation ? ', so $' + p.donation.toFixed(2) + ' of your order goes to ' + settings.charityName + '. Thank you!' : '. Thank you!') +
+        (p.pwyw ? '\n\nYou chose $' + p.unit.toFixed(2) + ' per bottle. Each bottle costs $' + settings.cost.toFixed(2) + ' to make' + (p.donation ? ', so $' + p.donation.toFixed(2) + ' of your order goes to ' + settings.charityName + '. Thank you!' : '. Thank you!') +
           (p.donation ? ' If you would like to give a different amount, just send that amount instead, and the donation will follow.' : '') : '') +
         '\n\n## Your order\n' + bullets_(priceLines) + (perBottle2 ? '\n\n' + perBottle2 : '') + (giftBlock ? '\n\n' + giftBlock : '') +
         '\n\nEvery bottle is personalized, so returns aren\'t accepted. Cancel any time before you pay, or within 24 hours of paying if your bottle hasn\'t been printed. If a bottle arrives damaged or a sticker is wrong, send a photo within 14 days and it will be replaced or fixed.' +
