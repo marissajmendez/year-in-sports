@@ -326,7 +326,7 @@ function renderBill() {
 function renderPwyw(p) {
   const on = PW() && !giftMode; $('#pwywWrap').hidden = !on; if (!on) return;
   const c = live.charity, cost = live.pwyw.cost || 0, link = c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.name)}</a>` : esc(c.name || '');
-  $('#pwywWhy').innerHTML = cost ? `My cost is ${money(cost)} a bottle (bottle, stickers and packaging).${c.on ? ` Everything above that goes to ${link}.` : ''}` : '';
+  $('#pwywWhy').innerHTML = cost ? `My cost is ${money(cost)} a bottle (the YETI bottle and stickers).${c.on ? ` Everything above that goes to ${link}.` : ''}` : '';
   const inp = $('#pwywAmt'); if (document.activeElement !== inp) inp.value = String(p.unitAfter);
   $('#pwywSug').textContent = `per bottle · suggested ${money(live.pwyw.suggested)}`;
   const each = r2(Math.max(0, p.unitAfter - cost));

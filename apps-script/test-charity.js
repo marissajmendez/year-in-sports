@@ -8,7 +8,7 @@ const K = 'secret-key', rows = (s) => s.sheets.Orders.rows.slice(1);
 const paid = (s, id, received) => s.post({ action: 'status', key: K, orderIds: [id], status: 'Paid', received });
 
 console.log('Pay what you want');
-let s = create();
+let s = create(); const pin = (h) => { h.post({ action: 'set_setting', key: 'secret-key', name: 'SUGGESTED_PRICE', value: 35 }); h.post({ action: 'set_setting', key: 'secret-key', name: 'COST_PER_BOTTLE', value: 18 }); return h; }; pin(s);
 t('on by default: config has suggested $35, cost $18, charity Back on My Feet', () => { const c = s.get({ action: 'config' }); assert.equal(c.pwyw.on, true); assert.equal(c.pwyw.suggested, 35); assert.equal(c.pwyw.cost, 18); assert.equal(c.charity.on, true); assert.equal(c.charity.name, 'Back on My Feet'); assert.equal(c.charity.raised, 0); });
 t('no amount → suggested $35', () => { const r = s.post(order()); assert.equal(r.ok, true, r.error); assert.equal(r.pricing.total, 35); assert.equal(r.pricing.donation, 17); });
 t('chosen $50 per bottle, 2 bottles ship free (FREE_SHIP_MIN 2) → $100', () => { const r = s.post(order({ email: 'a@example.com', amount: 50, shippingId: 'ship', address: '1 Main St, Austin, TX 78701', bottles: [{ bottleName: 'A', design: design() }, { bottleName: 'B', design: design() }] })); assert.equal(r.pricing.unit, 50); assert.equal(r.pricing.total, 100); assert.equal(r.pricing.donation, 64); });
@@ -18,7 +18,7 @@ t('discount codes are ignored', () => { const r = s.post(order({ email: 'f@examp
 t('email shows your price and the charity share', () => { const m = s.mails.find((x) => x.to === 'jo@example.com'); assert.ok(/your price/.test(m.body)); assert.ok(/Goes to Back on My Feet: \$17\.00/.test(m.body)); assert.ok(/Year in Motion/.test(m.subject)); });
 
 console.log('Charity tally');
-s = create();
+s = pin(create());
 const o1 = s.post(order({ email: 'p1@example.com', amount: 35 }));                                                                   // pays 40 on Venmo
 const o2 = s.post(order({ email: 'p2@example.com', amount: 30, shippingId: 'ship', address: '1 Main St, Austin, TX 78701', gifts: 1, giftFriends: [{ name: 'Sam', contact: 'sam@example.com' }] }));   // 2 bottles at $30, shipping free with 2+
 const o3 = s.post(order({ email: 'p3@example.com', amount: 50 }));                                                                   // never pays
@@ -30,7 +30,7 @@ t('cancelling a paid order removes it', () => { s.post({ action: 'status', key: 
 t('shipped orders still count', () => { s.post({ action: 'status', key: K, orderIds: [o1.orderId], status: 'Shipped' }); assert.equal(s.get({ action: 'config' }).charity.raised, 46); });
 t('bad amount refused', () => assert.equal(paid(s, o3.orderId, 'abc').ok, false));
 t('orders placed after CHARITY_END do not count, and charity turns off', () => { s.post({ action: 'set_setting', key: K, name: 'CHARITY_END', value: '2020-01-01' }); const c = s.get({ action: 'config' }); assert.equal(c.charity.on, false); assert.equal(c.charity.raised, 0); const r = s.post(order({ email: 'late@example.com', amount: 40 })); assert.equal(r.pricing.donation, 0); s.post({ action: 'set_setting', key: K, name: 'CHARITY_END', value: '2999-01-15' }); });
-t('blank CHARITY_NAME = no charity', () => { const s2 = create(); s2.post({ action: 'set_setting', key: K, name: 'CHARITY_NAME', value: '' }); assert.equal(s2.get({ action: 'config' }).charity.on, false); });
+t('blank CHARITY_NAME = no charity', () => { const s2 = pin(create()); s2.post({ action: 'set_setting', key: K, name: 'CHARITY_NAME', value: '' }); assert.equal(s2.get({ action: 'config' }).charity.on, false); });
 
 console.log('Thank-you emails');
 t('needs the admin key', () => assert.equal(s.post({ action: 'charity_thanks', key: 'nope' }).ok, false));

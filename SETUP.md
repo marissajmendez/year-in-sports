@@ -42,7 +42,7 @@ Enter the admin key (kept for that browser tab only; 5 wrong tries locks it for 
 
 ## Pay what you want + charity (December 2026)
 New Settings rows (they work with their defaults even if the rows are missing; add a row to change one):
-`PAY_WHAT_YOU_WANT` (TRUE), `SUGGESTED_PRICE` (35), `COST_PER_BOTTLE` (18), `CHARITY_NAME` (Back on My Feet), `CHARITY_URL`, `CHARITY_END` (2027-01-15).
+`PAY_WHAT_YOU_WANT` (TRUE), `SUGGESTED_PRICE` (45), `COST_PER_BOTTLE` (25), `CHARITY_NAME` (Back on My Feet), `CHARITY_URL`, `CHARITY_END` (2027-01-15).
 - Buyers type their own price per bottle; discount codes and PRICE are not used while it's on.
 - In admin, type what actually arrived in Venmo next to **Mark paid**. Blank = the total due.
 - Donation per paid order = received − shipping − COST_PER_BOTTLE × bottles (never below 0). Orders placed after CHARITY_END don't count, and the charity text disappears.
