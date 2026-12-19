@@ -3,14 +3,25 @@
   "outputDirectory": "dist",
   "redirects": [
     {
-      "source": "/:path*",
+      "source": "/",
       "has": [
         {
           "type": "host",
           "value": "yearinsports.marissajmendez.com"
         }
       ],
-      "destination": "https://yearinmotion.marissajmendez.com/:path*",
+      "destination": "https://yearinmotion.marissajmendez.com/",
+      "permanent": true
+    },
+    {
+      "source": "/:path+",
+      "has": [
+        {
+          "type": "host",
+          "value": "yearinsports.marissajmendez.com"
+        }
+      ],
+      "destination": "https://yearinmotion.marissajmendez.com/:path+",
       "permanent": true
     }
   ],
