@@ -26,6 +26,7 @@ const fonts = [
 ].join('\n');
 fs.writeFileSync('dist/style.css', fonts + '\n' + fs.readFileSync('public/style.css', 'utf8'));
 for (const f of fs.readdirSync('public')) if (f !== 'style.css') fs.cpSync(path.join('public', f), path.join('dist', f), { recursive: true });
+fs.writeFileSync('dist/admin.html', fs.readFileSync('dist/admin.html', 'utf8').replace('__BUILD__', new Date().toISOString().replace('T', ' ').slice(0, 16) + ' UTC'));
 // single-file preview builds (for quick sharing / artifact)
 for (const page of ['index', 'admin']) {
   if (!fs.existsSync(`dist/${page}.html`)) continue;

@@ -84,10 +84,11 @@ function priceText(o) {
   const recv = o.amountReceived !== '' && o.amountReceived !== undefined && o.amountReceived !== null ? ` · received <b>${money(o.amountReceived)}</b>` : '';
   return o.total !== '' && o.total !== undefined ? `${per} + ${money(o.shippingCost || 0)} ship = <b>${money(o.total)}</b>${sameCart(o).length > 1 ? ' (whole order)' : ''}${recv}` : `${per} each (order total is on its first bottle)`;
 }
+const giftWho = (o) => o.recipientName || ((/gift for (.+?) —/.exec(o.bottleName || '') || [])[1]) || o.recipientEmail || o.recipientPhone || 'a friend';
 function giftCard(o) {
   const d = document.createElement('div'); d.className = 'oc';
   const link = o.giftToken ? `${location.origin === 'null' ? '' : location.origin}${location.pathname.replace(/[^/]*$/, '')}index.html?gift=${o.giftToken}` : '';
-  d.innerHTML = `<h3>🎁 Gift for ${esc(o.recipientName || 'a friend')} — waiting on recipient <span class="tag ${esc(String(o.status).replace(/ /g, '-'))}">${esc(o.status)}</span></h3>
+  d.innerHTML = `<h3>🎁 ${esc(giftWho(o))} — waiting on recipient <span class="tag ${esc(String(o.status).replace(/ /g, '-'))}">${esc(o.status)}</span></h3>
     <small>${esc(o.orderId)}${cartTag(o)} · from ${esc(o.customerName)} (${esc(o.email)})<br>${priceText(o)}<br>Gift shipping already paid. Won't be printed until they enter their stats.</small>`;
   const row = document.createElement('div'); row.className = 'ctl';
   if (link) { const b = document.createElement('button'); b.className = 'btn'; b.style.padding = '6px 12px'; b.textContent = 'Copy gift link'; b.onclick = () => navigator.clipboard.writeText(link).then(() => (b.textContent = 'Copied ✓')); row.appendChild(b); }
@@ -262,16 +263,16 @@ function renderOverview() {
   const cnt = (st) => rows.filter((o) => o.status === st && !(o.kind === 'Gift' && (o.giftState === 'Awaiting recipient' || o.giftState === 'Draft'))).length;
   const stages = [['Payment pending', cnt('Payment pending') + cnt('Reserved'), 'orders'], ['Gifts waiting for stats', waitingGift, 'orders'], ['Paid, ready', cnt('Paid'), 'gang'], ['On a sheet', cnt('On sheet'), 'gang'], ['Printed', cnt('Printed'), 'orders'], ['Shipped', cnt('Shipped'), 'orders'], ['Cancelled', cnt('Cancelled'), 'orders']];
   $('#funnel').innerHTML = stages.map((x) => `<button class="fs${x[1] && /pending|ready|waiting/.test(x[0]) ? ' hot' : ''}" data-go="${x[2]}"><b>${x[1]}</b><span>${x[0]}</span></button>`).join('');
-  document.querySelectorAll('#funnel .fs').forEach((b) => { b.onclick = () => setTab(b.dataset.go); });
+  document.querySelectorAll('#funnel .fs').forEach((b) => { b.onclick = () => { if (/Printed|Shipped|Cancelled/.test(b.textContent)) { $('#showAll').checked = true; renderOrders(); } setTab(b.dataset.go); }; });
   const size = (server && server.settings && server.settings.sheetSize) || 3, ready = cnt('Paid');
   const now = [], soon = [];
   const pend = cnt('Payment pending') + cnt('Reserved');
   if (pend) now.push(`Check Venmo for ${pend} unpaid bottle${pend === 1 ? '' : 's'}, then press Mark paid or Payment not received (Orders tab).`);
   if (ready >= size) now.push(`${ready} bottles are paid and designed. Order the water bottles, then download the gang sheet (Gang sheet tab).`);
-  if (waitingGift) soon.push(`Waiting for ${waitingGift} stat${waitingGift === 1 ? '' : 's'}. The reminder emails go out on their own.`);
-  if (ready < size && (ready > 0 || waitingGift || pend)) soon.push(`${ready} of ${size} bottles are ready for the next gang sheet.`);
-  if (cnt('On sheet')) soon.push(`${cnt('On sheet')} bottles are on a sheet at the printer. When the stickers arrive, mark them Printed.`);
-  const li = (a, none) => a.length ? '<ul>' + a.map((t) => `<li>${esc(t)}</li>`).join('') + '</ul>' : none;
+  else soon.push([`${ready} of ${size} bottles ready for print.`, '']);
+  if (waitingGift) soon.push([`Waiting for ${waitingGift} stat${waitingGift === 1 ? '' : 's'}.`, 'color:#b45309']);
+  if (cnt('On sheet')) soon.push([`${cnt('On sheet')} bottles are on a sheet at the printer. When the stickers arrive, mark them Printed.`, '']);
+  const li = (a, none) => a.length ? '<ul>' + a.map((t) => (Array.isArray(t) ? `<li style="${t[1]}">${esc(t[0])}</li>` : `<li>${esc(t)}</li>`)).join('') + '</ul>' : none;
   $('#todo').innerHTML = `<div class="grp">${now.length ? '➡️ Now' : '<span style="color:#1a7f37">✅ Now: None</span>'}</div>${li(now, '')}<div class="grp">🔜 Soon</div>${li(soon, '<p class="sub" style="margin:2px 0">None</p>')}`;
   const ch = (server && server.charity) || {};
   $('#ovCharity').innerHTML = ch.name !== undefined ? `<div><b>${money(ch.raised || 0)}</b><span>to give to ${esc(ch.name || 'charity')}</span></div><div><b>${ch.bottles || 0}</b><span>paid bottles</span></div>` : '';
