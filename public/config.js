@@ -33,7 +33,7 @@ window.BOTTLE_CONFIG = {
   intro: {
     eyebrow: "Handmade · Made to order",
     title: "Every activity counts.",
-    body: "Strava's Year in Sport is out. Design your bottle, pay what feels right by Venmo, and it ships about 3 weeks after payment.",
+    body: "Strava's Year in Sport is out. Design your bottle and pay what feels right by Venmo. Reserve yours by January 15, and it ships about 3 weeks after payment.",
     // the flip-sign line, shown at the very bottom of the page
     tagline: { before: "No matter the distance or miles apart,", words: ["running", "biking", "lifting", "gym", "yoga", "Pilates"], after: "friends are always close at heart." }
   },
