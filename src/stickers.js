@@ -120,7 +120,7 @@ export function buildItems(state) {
     const row = dots.slice(i, i + 3).map((d) => ({ icon: d.icon, color: CYCLE[(ci++) % 5] }));
     items.push({ id: 'dots-' + i, type: 'dots', w: row.length * DOT.w, h: DOT.h + 0.04, dots: row });
   }
-  const nsp = state.sparkles == null ? 3 : Math.max(0, Math.min(8, state.sparkles | 0));
+  const nsp = state.sparkles == null ? 5 : Math.max(0, Math.min(8, state.sparkles | 0));
   for (let i = 0; i < nsp; i++) { const f = FILLERS[FILL_ORDER[i % FILL_ORDER.length]]; items.push({ id: 'spark-' + i, type: 'spark', shape: FILL_ORDER[i % FILL_ORDER.length], w: (f.w * FILLER_SCALE) / 100 + 0.06, h: (f.h * FILLER_SCALE) / 100 + 0.06 }); }
   const pal = DEFAULT_PALETTE;
   items.forEach((i) => (i.pal = pal));

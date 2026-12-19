@@ -231,7 +231,7 @@ function skinRows() {
     wrap.appendChild(b);
   });
 }
-const pillRows = () => { palRows(); chipRows('#pillRows', state.pills, (p) => p.text); skinRows(); chipRows('#actRows', state.activities, (p) => p.text); chipRows('#mileRows', state.milestones.filter((p) => !FUN_SET.has(p.text)), (p) => p.text); chipRows('#funRows', state.milestones.filter((p) => FUN_SET.has(p.text)), (p) => p.text); clubRows(); const spEl = document.querySelector('#sparkles'); if (spEl) spEl.value = state.sparkles == null ? 3 : state.sparkles; };
+const pillRows = () => { palRows(); chipRows('#pillRows', state.pills, (p) => p.text); skinRows(); chipRows('#actRows', state.activities, (p) => p.text); chipRows('#mileRows', state.milestones.filter((p) => !FUN_SET.has(p.text)), (p) => p.text); chipRows('#funRows', state.milestones.filter((p) => FUN_SET.has(p.text)), (p) => p.text); clubRows(); const spEl = document.querySelector('#sparkles'); if (spEl) spEl.value = state.sparkles == null ? 5 : state.sparkles; };
 const SAYINGS = ['Gilbert\'s Gazelles', 'Run with Joy', 'Certified Strava Royalty', 'Social Butterfly', 'Kudos Machine', 'Local Legend'];
 const hasBadge = (name) => state.customBadges.some((t) => String(t).trim().toLowerCase() === name.toLowerCase());
 const addBadgeText = (t) => { t = t.trim(); if (!t || hasBadge(t)) return true; state.customBadges.push(t); if (itemCount() > live.maxStickers) { state.customBadges.pop(); flash(`The most that fit is ${live.maxStickers} stickers. Turn something else off first.`); return false; } return true; };
@@ -310,16 +310,17 @@ function renderBill() {
   $('#addGift').style.display = cart.gifts > 0 ? 'none' : '';
   $('#availNote').hidden = !(rsvNow && R.eta); $('#availNote').textContent = `Available ${R.eta || ''}`;
   $('#addGift').textContent = rsvNow ? '🎁 Reserve a bottle for a friend' : '🎁 Gift a bottle to a friend';
-  const pwSimple = PW() && !giftMode;   // pay-what-you-want: the amount box above already says the price, so skip repeating it
+  const pwSimple = PW() && !giftMode, brk = pwSimple && p.nOwn > 0 && !R.on;   // pay-what-you-want: the amount box above already says the price, so skip repeating it
   const shipLine = p.nOwn > 0 ? `<div class="ln"><span>${p.freeShip ? 'Shipping (free with 2+ bottles)' : R.on ? 'Shipping (estimated)' : shipChoice() === 'ship' ? `Shipping (USPS)${p.nOwn > 1 ? ', your bottles together' : ''}` : 'Local pickup'}</span><span>${p.shipOwn ? money(p.shipOwn) : 'free'}</span></div>` : '';
   $('#bill').innerHTML =
-    (pwSimple && p.n === 1 ? '' : `<div class="ln"><span>${p.n > 1 ? `${p.n} custom bottles × ${money(p.list)}` : 'Custom bottle'}${PW() ? ' (your price)' : ''}</span><span>${p.discount ? `<s>${money(p.original)}</s>` : money(r2(p.list * p.n))}</span></div>`) +
+    (brk ? `<div class="ln"><span>${p.n > 1 ? p.n + ' bottles' : 'Bottle'} and materials</span><span>${money(r2(p.unitAfter * p.n - p.donation))}</span></div>` + (p.donation ? `<div class="ln disc"><span>💛 Donation to ${esc(live.charity.name)}</span><span>${money(p.donation)}</span></div><div class="ln sub"><span>Your price</span><span>${money(r2(p.unitAfter * p.n))}</span></div>` : '') : '') +
+    (brk || (pwSimple && p.n === 1) ? '' : `<div class="ln"><span>${p.n > 1 ? `${p.n} custom bottles × ${money(p.list)}` : 'Custom bottle'}${PW() ? ' (your price)' : ''}</span><span>${p.discount ? `<s>${money(p.original)}</s>` : money(r2(p.list * p.n))}</span></div>`) +
     (p.early ? `<div class="ln disc"><span>Early price savings</span><span>−${money(p.earlySave)}</span></div>` : '') +
     (p.discount ? `<div class="ln disc"><span>Discount ${esc(p.code)} (${p.pct}% off${p.n > 1 ? ' each' : ''})</span><span>−${money(p.discount)}</span></div><div class="ln"><span>Price after discount</span><span>${money(p.after)}</span></div>` : '') +
     (pwSimple && !p.ship && p.nGiftShip === 0 ? '' : shipLine) +
     (p.nGiftShip && !p.freeShip ? `<div class="ln"><span>Gift shipping (${p.nGiftShip} × ${money(live.shipPrice)}), sent straight to your friend${p.nGiftShip > 1 ? 's' : ''}</span><span>${money(p.shipGift)}</span></div>` : '') +
     `<div class="ln total"><span>${R.on ? 'Estimated total · pay later' : 'Total'}</span><b>${money(p.total)}</b></div>` +
-    (p.donation ? `<div class="ln disc"><span>💛 Goes to ${esc(live.charity.name)}</span><span>${money(p.donation)}</span></div>` : '');
+    (p.donation && !brk ? `<div class="ln disc"><span>💛 Goes to ${esc(live.charity.name)}</span><span>${money(p.donation)}</span></div>` : '');
   [...document.querySelectorAll('#shipRows label span')].forEach((sp) => { const id = sp.dataset.id; sp.textContent = id === 'ship' ? '+' + money(live.shipPrice) : 'free'; });
   renderCart(); renderGiftForms(); updateCartBar(); updateSubmit();
 }

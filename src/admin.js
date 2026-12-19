@@ -31,7 +31,7 @@ async function load() {
   orders.forEach((o) => { if (typeof o.design === 'string') { try { o.design = JSON.parse(o.design); } catch (e) { o.design = null; } } o.status = o.status || 'Payment pending'; });
   selected = new Set(orders.filter((o) => o.status === 'Paid' && o.design).map((o) => o.orderId));   // paid only, by default
   flashMsg(`${orders.length} orders${CFG.orderEndpoint ? '' : ' (demo mode — from this browser)'} · ${orders.filter((o) => o.status === 'Paid').length} paid, ready for the sheet`);
-  renderControls(); renderOrders(); rebuild();
+  renderControls(); renderOrders(); rebuild(); renderOverview();
 }
 
 function renderControls() {
@@ -43,7 +43,7 @@ function renderControls() {
   const ch = server.charity || {};
   if (ch.name !== undefined) {
     $('#charityStats').innerHTML = `<div><b>${money(ch.raised || 0)}</b><span>to transfer to ${esc(ch.name || 'charity')}</span></div><div><b>${ch.bottles || 0}</b><span>paid bottles</span></div><div><b>${ch.orders || 0}</b><span>paid orders</span></div><div><b>${esc(ch.end || '—')}</b><span>last day that counts${ch.on ? '' : ' · charity off'}</span></div>` + (server.thanked ? `<div><b>✓</b><span>thank-yous sent ${esc(server.thanked.slice(0, 10))}</span></div>` : '');
-    $('#charityRows').innerHTML = '<tr><th>Order</th><th>Buyer</th><th>Bottles</th><th>Paid</th><th>Shipping</th><th>Donation</th></tr>' + (ch.carts || []).map((c) => `<tr><td>${esc(c.cartId)}</td><td>${esc(c.name)}</td><td>${c.bottles}</td><td>${money(c.paid)}${c.received === '' ? ' <i>(total due, not entered)</i>' : ''}</td><td>${money(c.shipping)}</td><td><b>${money(c.donation)}</b></td></tr>`).join('');
+    $('#charityRows').innerHTML = '<tr><th>Order</th><th>Buyer</th><th>Bottles</th><th>Received $</th><th>Shipping</th><th>Donation</th></tr>' + (ch.carts || []).map((c) => `<tr><td>${esc(c.cartId)}</td><td>${esc(c.name)}</td><td>${c.bottles}</td><td><input class="recv2" data-cart="${esc(c.cartId)}" inputmode="decimal" value="${c.received === '' ? '' : esc(c.paid)}" placeholder="${esc(c.paid)}"> <button class="btn alt" style="padding:4px 10px" data-save="${esc(c.cartId)}">Save</button> <button class="btn alt" style="padding:4px 10px" data-atcost="${esc(c.cartId)}" data-n="${c.bottles}" data-ship="${esc(c.shipping)}">At cost</button>${c.received === '' ? ' <i>(not entered)</i>' : ''}</td><td>${money(c.shipping)}</td><td><b>${money(c.donation)}</b></td></tr>`).join('');
   }
   $('#sPwyw').checked = !!s.pwyw; $('#sSug').value = s.suggested ?? ''; $('#sCost').value = s.cost ?? ''; $('#sCharity').value = s.charityName || ''; $('#sCharityUrl').value = s.charityUrl || ''; $('#sCharityEnd').value = s.charityEnd || '';
   $('#sPrice').value = s.price; $('#sShip').value = s.shippingCost; $('#sMaxOpen').value = s.maxOpenOrders; $('#sMaxSt').value = s.maxStickers; $('#sSite').value = s.siteUrl || '';
@@ -252,3 +252,48 @@ async function loadEmails() {
   } catch (e) { flashMsg(e.message); }
 }
 $('#loadEmails').onclick = loadEmails;
+
+
+// ---- Hub: tabs, overview funnel, editable charity amounts ----
+function setTab(t) {
+  const names = ['overview', 'orders', 'gang', 'emails', 'shop']; if (!names.includes(t)) t = 'overview';
+  document.querySelectorAll('[data-tab]').forEach((el) => { el.hidden = el.dataset.tab !== t; });
+  document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.t === t)));
+  try { history.replaceState(null, '', '#' + t); } catch (e) {}
+  if (t === 'gang') rebuild();
+}
+document.querySelectorAll('#tabs button').forEach((b) => { b.onclick = () => setTab(b.dataset.t); });
+setTab((location.hash || '#overview').slice(1));
+function renderOverview() {
+  const rows = orders.filter((o) => o.status !== 'Cancelled' || true);
+  const waitingGift = rows.filter((o) => o.kind === 'Gift' && (o.giftState === 'Awaiting recipient' || o.giftState === 'Draft') && o.status !== 'Cancelled').length;
+  const cnt = (st) => rows.filter((o) => o.status === st && !(o.kind === 'Gift' && (o.giftState === 'Awaiting recipient' || o.giftState === 'Draft'))).length;
+  const stages = [['Payment pending', cnt('Payment pending') + cnt('Reserved'), 'orders'], ['Gifts waiting for stats', waitingGift, 'orders'], ['Paid, ready', cnt('Paid'), 'gang'], ['On a sheet', cnt('On sheet'), 'gang'], ['Printed', cnt('Printed'), 'orders'], ['Shipped', cnt('Shipped'), 'orders'], ['Cancelled', cnt('Cancelled'), 'orders']];
+  $('#funnel').innerHTML = stages.map((x) => `<button class="fs${x[1] && /pending|ready|waiting/.test(x[0]) ? ' hot' : ''}" data-go="${x[2]}"><b>${x[1]}</b><span>${x[0]}</span></button>`).join('');
+  document.querySelectorAll('#funnel .fs').forEach((b) => { b.onclick = () => setTab(b.dataset.go); });
+  const size = (server && server.settings && server.settings.sheetSize) || 3, ready = cnt('Paid');
+  const todo = [];
+  const pend = cnt('Payment pending') + cnt('Reserved');
+  if (pend) todo.push(`Check Venmo for ${pend} unpaid bottle${pend === 1 ? '' : 's'}, then press Mark paid or Payment not received (Orders tab).`);
+  if (waitingGift) todo.push(`${waitingGift} gift${waitingGift === 1 ? '' : 's'} still waiting for the friend's stats. Emails to them go out on their own.`);
+  if (ready >= size) todo.push(`${ready} bottles are paid and designed. Order the water bottles, then download the gang sheet (Gang sheet tab).`);
+  else todo.push(`${ready} of ${size} bottles are ready for the next gang sheet.`);
+  if (cnt('On sheet')) todo.push(`${cnt('On sheet')} bottles are on a sheet at the printer. When the stickers arrive, mark them Printed.`);
+  $('#todo').innerHTML = todo.map((t) => `<li>${esc(t)}</li>`).join('');
+  const ch = (server && server.charity) || {};
+  $('#ovCharity').innerHTML = ch.name !== undefined ? `<div><b>${money(ch.raised || 0)}</b><span>to give to ${esc(ch.name || 'charity')}</span></div><div><b>${ch.bottles || 0}</b><span>paid bottles</span></div>` : '';
+  let url = ''; try { url = localStorage.getItem('yim_sheet_url') || ''; } catch (e) {}
+  $('#sheetUrl').value = url; const a = $('#lnkSheet'); a.hidden = !url; if (url) a.href = url;
+}
+$('#sheetUrl').addEventListener('change', (e) => { try { localStorage.setItem('yim_sheet_url', e.target.value.trim()); } catch (x) {} renderOverview(); });
+$('#charityRows').addEventListener('click', (e) => {
+  const sv = e.target.closest('[data-save]'), ac = e.target.closest('[data-atcost]');
+  const cartId = sv ? sv.dataset.save : ac ? ac.dataset.atcost : ''; if (!cartId) return;
+  const o = orders.find((x) => (x.cartId || x.orderId) === cartId && x.total !== '' && x.total !== undefined) || orders.find((x) => (x.cartId || x.orderId) === cartId); if (!o) return;
+  const cost = Number((server && server.settings && server.settings.cost) || 0);
+  let v;
+  if (ac) v = (cost * Number(ac.dataset.n) + Number(ac.dataset.ship || 0)).toFixed(2);
+  else v = e.target.closest('tr').querySelector('.recv2').value.trim();
+  if (v === '' || !(Number(v) >= 0)) return flashMsg('Enter the amount received as a number.');
+  setStatus([o.orderId], o.status, false, v);
+});

@@ -97,7 +97,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--ink);background:#fff}
 .codemsg{font-size:14px;font-weight:600;margin:0 0 8px}.codemsg.ok{color:#2c5a22}.codemsg.bad{color:#b3261e}
 .bill{border:1.5px solid var(--ink);border-radius:14px;padding:6px 14px;margin:10px 0 16px}
 .bill .ln{display:flex;justify-content:space-between;padding:6px 0;font-weight:600}
-.bill .ln.disc{color:#2c5a22}.bill .ln s{color:var(--mut);font-weight:500}
+.bill .ln.sub{font-weight:700;border-top:1px dashed var(--line);padding-top:4px}.bill .ln.disc{color:#2c5a22}.bill .ln s{color:var(--mut);font-weight:500}
 .bill .ln.total{border-top:2px solid var(--ink);margin-top:4px;padding-top:10px;font-size:19px}
 .bill .ln.total b{font:800 30px 'Fraunces'}
 .policy{margin:6px 0 10px;font-size:14px}.policy summary{cursor:pointer;font-weight:700}

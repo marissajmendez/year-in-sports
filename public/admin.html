@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Orders &amp; gang sheet · Year in Motion</title>
+<title>Admin · Year in Motion</title>
 <link rel="stylesheet" href="style.css">
 <style>
 .wrap{max-width:1180px;margin:0 auto;padding:18px 14px 80px}
@@ -31,8 +31,13 @@
 .eh{margin:14px 0 6px;font:800 18px 'Fraunces';text-transform:uppercase}
 .tpl{border-bottom:1px solid var(--line);padding:6px 0}.tpl summary{cursor:pointer;font-weight:700}.tpl pre{white-space:pre-wrap;font:12px/1.5 ui-monospace,monospace;background:#faf8f4;padding:8px;border-radius:8px}
 .warn{background:#fff3e8;border:1px solid #f5cfa6;border-radius:10px;padding:8px 10px;font-size:13px;color:#8a4a10}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px;position:sticky;top:0;background:var(--bg,#fff);padding:8px 0;z-index:5}
+.tabs button{border:1.5px solid var(--ink);background:#fff;color:var(--ink);border-radius:99px;padding:8px 16px;font:800 15px 'Fraunces';letter-spacing:.04em;text-transform:uppercase;cursor:pointer}.tabs button[aria-selected=true]{background:var(--ink);color:#fff}
+.funnel{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:8px 0 14px}.fs{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;cursor:pointer;text-align:left}.fs b{display:block;font:800 30px 'Fraunces'}.fs span{font-size:12px;color:var(--mut)}.fs.hot{border-color:var(--ink);background:#fff8e1}
+.todo{margin:0 0 14px;padding-left:20px}.todo li{margin:4px 0}.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}.links a.btn{display:block;text-align:center;text-decoration:none}
+.recv2{width:6em;padding:4px 6px;font-size:14px}
 </style>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%8F%83%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%94%92%3C/text%3E%3C/svg%3E">
 </head>
 <body>
 <div class="wrap">
@@ -45,12 +50,27 @@
   </div>
 
   <div id="app" hidden>
-    <h2 style="font-size:30px">Orders &amp; gang sheet</h2>
+    <h2 style="font-size:30px">Year in Motion admin</h2>
+    <nav class="tabs" id="tabs" role="tablist"><button data-t="overview">Overview</button><button data-t="orders">Orders</button><button data-t="gang">Gang sheet</button><button data-t="emails">Emails</button><button data-t="shop">Shop controls</button></nav>
     <div class="bar">
       <button id="reload">Refresh</button>
       <label class="chip" style="font-style:normal"><input type="checkbox" id="showAll" style="width:auto"> show shipped/printed</label>
       <span class="sub" id="msg" style="margin:0"></span>
     </div>
+    <div data-tab="overview">
+      <div class="funnel" id="funnel"></div>
+      <h3 class="eh">Your to-dos right now</h3><ol class="todo" id="todo"></ol>
+      <h3 class="eh">Shortcuts</h3>
+      <div class="links">
+        <a class="btn alt" id="lnkSheet" target="_blank" rel="noopener" hidden>Open the Google Sheet</a>
+        <a class="btn alt" href="https://claude.ai/artifact/AKbMRSuZ59HNdcnCsnV8ZP" target="_blank" rel="noopener">Email flowchart (needs Claude sign-in)</a>
+        <a class="btn alt" href="/" target="_blank" rel="noopener">Live site</a>
+        <a class="btn alt" href="https://venmo.com/" target="_blank" rel="noopener">Venmo</a>
+      </div>
+      <div class="ctl" style="margin-top:10px"><label class="f" style="min-width:320px">Google Sheet link <em>(saved in this browser)</em><input id="sheetUrl" placeholder="https://docs.google.com/spreadsheets/d/…"></label></div>
+      <h3 class="eh">Charity</h3><div class="stats" id="ovCharity"></div>
+    </div>
+    <div data-tab="shop">
     <div class="card" id="controls" style="margin-bottom:14px" hidden>
       <h2>Shop controls</h2>
       <div class="ctl">
@@ -76,7 +96,7 @@
         <label class="f">Last day that counts<input id="sCharityEnd" type="date"></label>
         <button class="btn" id="saveCharity" style="align-self:flex-end;margin-bottom:10px">Save</button>
       </div>
-      <details style="margin:0 0 12px"><summary>Per-order donation breakdown</summary><table class="codes" id="charityRows"></table></details>
+      <details open style="margin:0 0 12px"><summary>Per-order donation breakdown (edit what was actually received)</summary><table class="codes" id="charityRows"></table></details>
       <div class="ctl">
         <label class="f" style="min-width:280px">Donation receipt link <em>(optional, goes in the email)</em><input id="receipt" placeholder="https://"></label>
         <button class="btn alt" id="thanks" style="align-self:flex-end;margin-bottom:10px">Email thank-yous</button>
@@ -90,9 +110,13 @@
         <button class="btn" id="addCode" style="align-self:flex-end;margin-bottom:10px">Add code</button>
       </div>
     </div>
+    </div>
+    <div data-tab="orders">
     <div class="grid" id="orders"></div>
+    </div>
 
-    <h2 style="margin-top:28px">Emails <small class="sub" style="font-size:13px;text-transform:none;letter-spacing:0">what goes out, what's scheduled, what already left</small></h2>
+    <div data-tab="emails">
+    <h2 style="margin-top:0">Emails <small class="sub" style="font-size:13px;text-transform:none;letter-spacing:0">what goes out, what's scheduled, what already left</small></h2>
     <div class="card" id="emailsCard" hidden>
       <div class="ctl"><button class="btn alt" id="loadEmails">Load emails</button><span class="sub" id="emailInfo" style="margin:0"></span></div>
       <div id="emailBody" hidden>
@@ -102,7 +126,9 @@
       </div>
     </div>
 
-    <h2 style="margin-top:28px">Gang sheet <small class="sub" style="font-size:13px;text-transform:none;letter-spacing:0">22" × 6" sheets, one compact block per person; a new row starts only when the width runs out · only Paid orders are ticked by default</small></h2>
+    </div>
+    <div data-tab="gang">
+    <h2 style="margin-top:0">Gang sheet <small class="sub" style="font-size:13px;text-transform:none;letter-spacing:0">22" × 6" sheets, one compact block per person; a new row starts only when the width runs out · only Paid orders are ticked by default</small></h2>
     <p class="warn" id="unpaidWarn" hidden></p>
     <p class="warn" id="heldNote" hidden></p>
     <div class="stats" id="stats"></div>
@@ -115,6 +141,7 @@
       <button class="btn alt" id="mark">Mark selected "On sheet"</button>
     </div>
     <canvas id="sheet"></canvas>
+    </div>
   </div>
 </div>
 <script src="config.js"></script>
