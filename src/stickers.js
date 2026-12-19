@@ -120,7 +120,7 @@ export function buildItems(state) {
     const row = dots.slice(i, i + 3).map((d) => ({ icon: d.icon, color: CYCLE[(ci++) % 5] }));
     items.push({ id: 'dots-' + i, type: 'dots', w: row.length * DOT.w, h: DOT.h + 0.04, dots: row });
   }
-  const nsp = state.sparkles == null ? 5 : Math.max(0, Math.min(8, state.sparkles | 0));
+  const nsp = 5;   // every bottle gets the same 5 little decals
   for (let i = 0; i < nsp; i++) { const f = FILLERS[FILL_ORDER[i % FILL_ORDER.length]]; items.push({ id: 'spark-' + i, type: 'spark', shape: FILL_ORDER[i % FILL_ORDER.length], w: (f.w * FILLER_SCALE) / 100 + 0.06, h: (f.h * FILLER_SCALE) / 100 + 0.06 }); }
   const pal = DEFAULT_PALETTE;
   items.forEach((i) => (i.pal = pal));
@@ -344,6 +344,18 @@ export function packBottles(bottles, { sheetW = 22, sheetH = 6, gap = 0, bottleG
     x += bl.w + bottleGap; bandH = Math.max(bandH, bl.h);
   });
   return { boxes, sheetW, height: Math.max(sheetH, y0 + bandH + margin) };
+}
+
+// Fill the empty space on a sheet with extra decals (all five shapes, repeated) so they can be placed by hand.
+export function addExtras(pack, { margin = 0.25, gap = 0.15 } = {}) {
+  const used = Math.max(0, ...pack.boxes.map((b) => b.x + b.w)), x0 = used + 0.3, W = pack.sheetW - margin - x0, H = pack.height - margin * 2;
+  if (W < 0.6 || H < 0.6) return 0;
+  const mk = (i) => { const k = FILL_ORDER[i % FILL_ORDER.length], f = FILLERS[k], item = { id: 'extra-' + i, type: 'spark', shape: k, w: (f.w * FILLER_SCALE) / 100 + 0.06, h: (f.h * FILLER_SCALE) / 100 + 0.06 }; return { orderId: 'extra', scale: 1, item, w: item.w + 0.12, h: item.h + 0.12 }; };
+  let list = [], placed = null;
+  for (let i = 0; i < 300; i++) { const nl = [...list, mk(i)], r = maxRects(nl, W, H, gap); if (!r) break; list = nl; placed = r; }
+  if (!placed) return 0;
+  placed.forEach((q) => { q.it.x = x0 + q.x; q.it.y = margin + q.y; pack.boxes.push(q.it); });
+  return list.length;
 }
 
 export function packGang(entries, { sheetW = 22, gap = 0.3, margin = 0.3 } = {}) {

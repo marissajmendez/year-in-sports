@@ -35,7 +35,7 @@
 .tabs button{border:1.5px solid var(--ink);background:#fff;color:var(--ink);border-radius:99px;padding:8px 16px;font:800 15px 'Fraunces';letter-spacing:.04em;text-transform:uppercase;cursor:pointer}.tabs button[aria-selected=true]{background:var(--ink);color:#fff}
 .funnel{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:8px 0 14px}.fs{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;cursor:pointer;text-align:left}.fs b{display:block;font:800 30px 'Fraunces'}.fs span{font-size:12px;color:var(--mut)}.fs.hot{border-color:var(--ink);background:#fff8e1}
 .todo{margin:0 0 14px;padding-left:20px}.todo li{margin:4px 0}.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}.links a.btn{display:block;text-align:center;text-decoration:none}
-.recv2{width:6em;padding:4px 6px;font-size:14px}
+.todo .grp{list-style:none;margin-left:-20px;font:800 15px 'Fraunces';text-transform:uppercase;margin-top:8px}.recv2{width:6em;padding:4px 6px;font-size:14px}
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%94%92%3C/text%3E%3C/svg%3E">
 </head>
@@ -51,7 +51,7 @@
 
   <div id="app" hidden>
     <h2 style="font-size:30px">Year in Motion admin</h2>
-    <nav class="tabs" id="tabs" role="tablist"><button data-t="overview">Overview</button><button data-t="orders">Orders</button><button data-t="gang">Gang sheet</button><button data-t="emails">Emails</button><button data-t="shop">Shop controls</button></nav>
+    <nav class="tabs" id="tabs" role="tablist"><button data-t="overview">Overview</button><button data-t="orders">Orders</button><button data-t="gang">Gang sheet</button><button data-t="emails">Emails</button><button data-t="flow">Email flow</button><button data-t="shop">Shop controls</button></nav>
     <div class="bar">
       <button id="reload">Refresh</button>
       <label class="chip" style="font-style:normal"><input type="checkbox" id="showAll" style="width:auto"> show shipped/printed</label>
@@ -63,7 +63,7 @@
       <h3 class="eh">Shortcuts</h3>
       <div class="links">
         <a class="btn alt" id="lnkSheet" target="_blank" rel="noopener" hidden>Open the Google Sheet</a>
-        <a class="btn alt" href="https://claude.ai/artifact/AKbMRSuZ59HNdcnCsnV8ZP" target="_blank" rel="noopener">Email flowchart (needs Claude sign-in)</a>
+        <a class="btn alt" href="email-flow.html" target="_blank" rel="noopener">Email flowchart</a>
         <a class="btn alt" href="/" target="_blank" rel="noopener">Live site</a>
         <a class="btn alt" href="https://venmo.com/" target="_blank" rel="noopener">Venmo</a>
       </div>
@@ -127,6 +127,7 @@
     </div>
 
     </div>
+    <div data-tab="flow"><p class="sub">Every email, with its delays and branches. Click one to read it, or use Edit to change the wording and copy your edits to me. <a href="email-flow.html" target="_blank" rel="noopener">Open full page</a></p><iframe src="email-flow.html" title="Email flowchart" style="width:100%;height:1100px;border:1.5px solid var(--line);border-radius:14px;background:#fff" loading="lazy"></iframe></div>
     <div data-tab="gang">
     <h2 style="margin-top:0">Gang sheet <small class="sub" style="font-size:13px;text-transform:none;letter-spacing:0">22" × 6" sheets, one compact block per person; a new row starts only when the width runs out · only Paid orders are ticked by default</small></h2>
     <p class="warn" id="unpaidWarn" hidden></p>

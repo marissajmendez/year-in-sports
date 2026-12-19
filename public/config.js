@@ -4,13 +4,13 @@
 window.BOTTLE_CONFIG = {
   shopName: "Year in Motion",
   tagline: "Design your custom stat bottle.",
-  price: 45, listPrice: 0, freeShipMin: 2,   // fallback display prices (Sheet is the real source)
+  price: 45, listPrice: 0, freeShipMin: 0,   // fallback display prices (Sheet is the real source)
   shipping: [
     { id: "pickup", label: "Local pickup (Austin, TX)", price: 0 },
     { id: "ship",   label: "Ship to me (USPS)",         price: 10 }
   ],
   // RESERVE MODE (pre-order): people reserve now, pay later once Strava's Year in Sport is out. When the Sheet is connected these come from its Settings tab.
-  reserve: { on: false, price: 75, fullPrice: 100, deadline: "December 15", eta: "December 10", pricePoints: [], freeShipMin: 2, bonusMin: 0, bonusText: "" },
+  reserve: { on: false, price: 75, fullPrice: 100, deadline: "December 15", eta: "December 10", pricePoints: [], freeShipMin: 0, bonusMin: 0, bonusText: "" },
   // PAY WHAT YOU WANT + CHARITY: with the Sheet connected these come from its Settings tab (PAY_WHAT_YOU_WANT, SUGGESTED_PRICE,
   // COST_PER_BOTTLE, CHARITY_NAME, CHARITY_URL, CHARITY_END). The values here are only used for the ?demo preview.
   pwyw: { on: true, suggested: 45, cost: 25 },
@@ -64,7 +64,7 @@ window.BOTTLE_CONFIG = {
   ],
   story: {
     eyebrow: "",
-    title: "It started with water bottles.",
+    title: "It all started with Gilbert's Gazelles.",
     body: [
       "We became friends at Gilbert's Gazelles. What better way to celebrate a friendship than a bottle with each friend's own stats on it?",
       "Every dollar above the cost of materials goes to the Gazelle Foundation, Coach Gilbert's nonprofit bringing clear water to Burundi."

@@ -95,7 +95,7 @@ function getSettings_() {
     siteUrl: String(out.SITE_URL || '').trim() || SITE_FALLBACK, sheetSize: Math.max(1, Number(out.SHEET_SIZE) || 3), reserveEta: String(out.RESERVE_ETA || '').trim(), contactPhone: String(out.CONTACT_PHONE || '').trim() || '916-317-1359',
     reserve: truthy_(out.RESERVE_MODE), reservePrice: Number(out.RESERVE_PRICE) || Number(out.PRICE), reserveFull: Number(out.RESERVE_FULL_PRICE) || Number(out.PRICE), reserveDeadline: dateText_(out.RESERVE_DEADLINE),
     pricePoints: String(out.RESERVE_PRICE_POINTS || '').split(',').map(function (x) { return Number(String(x).trim()); }).filter(function (x) { return x > 0; }),
-    freeShipMin: Number(out.FREE_SHIP_MIN) || 0, bonusMin: Number(out.BONUS_MIN) || 0, bonusText: String(out.BONUS_TEXT || '').trim(),
+    freeShipMin: 0, bonusMin: Number(out.BONUS_MIN) || 0, bonusText: String(out.BONUS_TEXT || '').trim(),
     pwyw: truthy_(out.PAY_WHAT_YOU_WANT), suggested: Number(out.SUGGESTED_PRICE) || 35, cost: Number(out.COST_PER_BOTTLE) || 0,
     charityName: String(out.CHARITY_NAME || '').trim(), charityUrl: String(out.CHARITY_URL || '').trim(), charityEnd: ymd_(out.CHARITY_END)
   };

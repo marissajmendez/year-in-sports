@@ -86,11 +86,8 @@
       <div class="sub tight sec">Activities</div>
       <div class="skinline"><span>Emoji skin tone</span><div id="skinRows"></div></div>
       <div id="actRows" class="chips"></div>
-      <div class="sub tight sec">Milestones this year</div>
+      <div class="sub tight sec">Milestones &amp; fun extras</div>
       <div id="mileRows" class="chips"></div>
-      <div class="sub tight sec">Fun extras</div>
-      <div id="funRows" class="chips"></div>
-      <label class="sparkRow">Decals <input id="sparkles" type="number" min="0" max="8" value="5" style="width:4.5em"> <span style="opacity:.6">little stars, trophies and flags scattered between stickers</span></label>
       <div class="sub tight sec">Phrases</div>
       <div id="pillRows" class="chips"></div>
       <div class="sub tight sec">Club, team or saying</div>
@@ -109,7 +106,7 @@
       </div>
 
       <div class="cart" id="cartBox">
-        <div class="carthead"><h3>🛒 Your cart</h3><span id="cartCount"></span></div>
+        <div class="carthead"><h3>🛒 Your bottles &amp; shipping</h3><span id="cartCount"></span></div>
         <ul id="cartList"></ul>
         <div class="cartbtns">
           <button type="button" class="ghost" id="addToCart">+ Save this bottle &amp; design another</button>
@@ -119,6 +116,17 @@
         <p class="sub tight" id="giftHelp" hidden></p>
         <div id="giftForms"></div>
         <label class="f" id="giftMsgWrap" hidden><span class="lt">Note for your friend <em>(optional, one or two lines, included in their invite)</em></span><textarea id="giftMessage" rows="2" maxlength="240" placeholder="Happy Holidays! Can't wait to see this on your next long run."></textarea></label>
+      <div id="shipRows" class="radios"></div>
+      <p class="sub tight" id="shipNote">Shipping is $10 per address. Bottles going to the same address ship together, and each gift sent to a friend is its own $10.</p>
+      <div id="addrWrap">
+        <label class="f">Street address<input id="aStreet" autocomplete="address-line1"></label>
+        <div class="row3">
+          <label class="f grow">City<input id="aCity" autocomplete="address-level2"></label>
+          <label class="f w70">State<input id="aState" autocomplete="address-level1" maxlength="2"></label>
+          <label class="f w100">ZIP<input id="aZip" autocomplete="postal-code" inputmode="numeric"></label>
+        </div>
+      </div>
+
       </div>
 
       <div class="eta" id="eta" hidden></div>
@@ -131,7 +139,6 @@
       <p class="codemsg" id="codeMsg" hidden></p>
       <p class="perk" id="perk" hidden></p>
 
-      <div id="shipRows" class="radios"></div>
 
       <div class="pricebox" id="priceBox">
         <div class="pwyw" id="pwywWrap" hidden>
@@ -147,14 +154,6 @@
         <div class="ppopts" id="ppOpts"></div>
       </fieldset>
 
-      <div id="addrWrap">
-        <label class="f">Street address<input id="aStreet" autocomplete="address-line1"></label>
-        <div class="row3">
-          <label class="f grow">City<input id="aCity" autocomplete="address-level2"></label>
-          <label class="f w70">State<input id="aState" autocomplete="address-level1" maxlength="2"></label>
-          <label class="f w100">ZIP<input id="aZip" autocomplete="postal-code" inputmode="numeric"></label>
-        </div>
-      </div>
       <label class="f" id="payWrap">How are you paying?
         <select id="payMethod"></select>
       </label>

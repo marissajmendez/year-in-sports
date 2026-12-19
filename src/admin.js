@@ -1,4 +1,4 @@
-import { buildItems, layoutBottle, renderBand, packGang, packBottles, nameSize, renderGang, ensureFonts, setHeroImage } from './stickers.js';
+import { buildItems, layoutBottle, renderBand, packGang, packBottles, addExtras, nameSize, renderGang, ensureFonts, setHeroImage } from './stickers.js';
 const CFG = window.BOTTLE_CONFIG || {};
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -43,7 +43,7 @@ function renderControls() {
   const ch = server.charity || {};
   if (ch.name !== undefined) {
     $('#charityStats').innerHTML = `<div><b>${money(ch.raised || 0)}</b><span>to transfer to ${esc(ch.name || 'charity')}</span></div><div><b>${ch.bottles || 0}</b><span>paid bottles</span></div><div><b>${ch.orders || 0}</b><span>paid orders</span></div><div><b>${esc(ch.end || '—')}</b><span>last day that counts${ch.on ? '' : ' · charity off'}</span></div>` + (server.thanked ? `<div><b>✓</b><span>thank-yous sent ${esc(server.thanked.slice(0, 10))}</span></div>` : '');
-    $('#charityRows').innerHTML = '<tr><th>Order</th><th>Buyer</th><th>Bottles</th><th>Received $</th><th>Shipping</th><th>Donation</th></tr>' + (ch.carts || []).map((c) => `<tr><td>${esc(c.cartId)}</td><td>${esc(c.name)}</td><td>${c.bottles}</td><td><input class="recv2" data-cart="${esc(c.cartId)}" inputmode="decimal" value="${c.received === '' ? '' : esc(c.paid)}" placeholder="${esc(c.paid)}"> <button class="btn alt" style="padding:4px 10px" data-save="${esc(c.cartId)}">Save</button> <button class="btn alt" style="padding:4px 10px" data-atcost="${esc(c.cartId)}" data-n="${c.bottles}" data-ship="${esc(c.shipping)}">At cost</button>${c.received === '' ? ' <i>(not entered)</i>' : ''}</td><td>${money(c.shipping)}</td><td><b>${money(c.donation)}</b></td></tr>`).join('');
+    $('#charityRows').innerHTML = '<tr><th>Order</th><th>Buyer</th><th>Bottles</th><th>Shipping</th><th>Donation $ (edit it)</th></tr>' + (ch.carts || []).map((c) => `<tr><td>${esc(c.cartId)}</td><td>${esc(c.name)}</td><td>${c.bottles}</td><td>${money(c.shipping)}</td><td><input class="recv2" inputmode="decimal" value="${esc(c.donation)}"> <button class="btn alt" style="padding:4px 10px" data-save="${esc(c.cartId)}" data-n="${c.bottles}" data-ship="${esc(c.shipping)}">Save</button> <button class="btn alt" style="padding:4px 10px" data-atcost="${esc(c.cartId)}" data-n="${c.bottles}" data-ship="${esc(c.shipping)}">None</button>${c.received === '' ? ' <i>(amount not entered yet)</i>' : ''}</td></tr>`).join('');
   }
   $('#sPwyw').checked = !!s.pwyw; $('#sSug').value = s.suggested ?? ''; $('#sCost').value = s.cost ?? ''; $('#sCharity').value = s.charityName || ''; $('#sCharityUrl').value = s.charityUrl || ''; $('#sCharityEnd').value = s.charityEnd || '';
   $('#sPrice').value = s.price; $('#sShip').value = s.shippingCost; $('#sMaxOpen').value = s.maxOpenOrders; $('#sMaxSt').value = s.maxStickers; $('#sSite').value = s.siteUrl || '';
@@ -203,13 +203,14 @@ function rebuild() {
   const cap = Math.min(...entries.filter((e) => e.item.type === 'hero').map((e) => nameSize(e.item.name)));   // every name pill prints at the same size
   entries.forEach((e) => { if (e.item.type === 'hero' && Number.isFinite(cap)) e.item.nsCap = cap; });
   pack = packBottles(bottles);
+  const nExtra = addExtras(pack);
   onSheet = new Set(bottles.map((b) => b.orderId));
   const unpaid = orders.filter((o) => onSheet.has(o.orderId) && isUnpaid(o));
   const w = $('#unpaidWarn'); w.hidden = !unpaid.length; w.textContent = unpaid.length ? `${unpaid.length} selected order(s) are not marked Paid yet: ${unpaid.map((o) => o.orderId).join(', ')}. Don't print them until payment lands.` : '';
   const h = $('#heldNote'); h.hidden = !held.length;
   h.innerHTML = held.length ? `⏸ <b>${held.length} bottle${held.length === 1 ? '' : 's'} held for the next sheet</b> (no room left in this 6" row): ${held.map((b) => esc((orders.find((o) => o.orderId === b.orderId) || {}).bottleName || b.orderId)).join(', ')}. They stay ticked and will move up once earlier ones are marked "On sheet".` : '';
   const sq = pack.height * pack.sheetW, used = pack.boxes.reduce((a, b) => a + b.w * b.h, 0);
-  $('#stats').innerHTML = `<div><b>${bottles.length}</b><span>bottles on this sheet${held.length ? ` (+${held.length} held)` : ''}</span></div><div><b>${entries.length}</b><span>stickers</span></div>
+  $('#stats').innerHTML = `<div><b>${bottles.length}</b><span>bottles on this sheet${held.length ? ` (+${held.length} held)` : ''}</span></div><div><b>${entries.length}</b><span>stickers</span></div><div><b>${nExtra}</b><span>extra decals filling the rest</span></div>
     <div><b>22" × ${pack.height.toFixed(1)}"</b><span>sheet size</span></div><div><b>${Math.round((used / sq) * 100)}%</b><span>filled</span></div>`;
   draw();
   window.__admin = { entries: entries.length, orders: bottles.length, held: held.length, height: pack.height };
@@ -256,7 +257,7 @@ $('#loadEmails').onclick = loadEmails;
 
 // ---- Hub: tabs, overview funnel, editable charity amounts ----
 function setTab(t) {
-  const names = ['overview', 'orders', 'gang', 'emails', 'shop']; if (!names.includes(t)) t = 'overview';
+  const names = ['overview', 'orders', 'gang', 'emails', 'flow', 'shop']; if (!names.includes(t)) t = 'overview';
   document.querySelectorAll('[data-tab]').forEach((el) => { el.hidden = el.dataset.tab !== t; });
   document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.t === t)));
   try { history.replaceState(null, '', '#' + t); } catch (e) {}
@@ -272,14 +273,15 @@ function renderOverview() {
   $('#funnel').innerHTML = stages.map((x) => `<button class="fs${x[1] && /pending|ready|waiting/.test(x[0]) ? ' hot' : ''}" data-go="${x[2]}"><b>${x[1]}</b><span>${x[0]}</span></button>`).join('');
   document.querySelectorAll('#funnel .fs').forEach((b) => { b.onclick = () => setTab(b.dataset.go); });
   const size = (server && server.settings && server.settings.sheetSize) || 3, ready = cnt('Paid');
-  const todo = [];
+  const now = [], soon = [];
   const pend = cnt('Payment pending') + cnt('Reserved');
-  if (pend) todo.push(`Check Venmo for ${pend} unpaid bottle${pend === 1 ? '' : 's'}, then press Mark paid or Payment not received (Orders tab).`);
-  if (waitingGift) todo.push(`${waitingGift} gift${waitingGift === 1 ? '' : 's'} still waiting for the friend's stats. Emails to them go out on their own.`);
-  if (ready >= size) todo.push(`${ready} bottles are paid and designed. Order the water bottles, then download the gang sheet (Gang sheet tab).`);
-  else todo.push(`${ready} of ${size} bottles are ready for the next gang sheet.`);
-  if (cnt('On sheet')) todo.push(`${cnt('On sheet')} bottles are on a sheet at the printer. When the stickers arrive, mark them Printed.`);
-  $('#todo').innerHTML = todo.map((t) => `<li>${esc(t)}</li>`).join('');
+  if (pend) now.push(`Check Venmo for ${pend} unpaid bottle${pend === 1 ? '' : 's'}, then press Mark paid or Payment not received (Orders tab).`);
+  if (ready >= size) now.push(`${ready} bottles are paid and designed. Order the water bottles, then download the gang sheet (Gang sheet tab).`);
+  else if (ready > 0 || waitingGift || cnt('Payment pending')) soon.push(`${ready} of ${size} bottles are ready for the next gang sheet.`);
+  if (waitingGift) soon.push(`Waiting for ${waitingGift} stat${waitingGift === 1 ? '' : 's'}. The reminder emails go out on their own.`);
+  if (cnt('On sheet')) soon.push(`${cnt('On sheet')} bottles are on a sheet at the printer. When the stickers arrive, mark them Printed.`);
+  const li = (a) => a.length ? a.map((t) => `<li>${esc(t)}</li>`).join('') : '<li>None</li>';
+  $('#todo').innerHTML = `<li class="grp">➡️ Now</li>${li(now)}<li class="grp">🔜 Soon</li>${li(soon)}`;
   const ch = (server && server.charity) || {};
   $('#ovCharity').innerHTML = ch.name !== undefined ? `<div><b>${money(ch.raised || 0)}</b><span>to give to ${esc(ch.name || 'charity')}</span></div><div><b>${ch.bottles || 0}</b><span>paid bottles</span></div>` : '';
   let url = ''; try { url = localStorage.getItem('yim_sheet_url') || ''; } catch (e) {}
@@ -291,9 +293,9 @@ $('#charityRows').addEventListener('click', (e) => {
   const cartId = sv ? sv.dataset.save : ac ? ac.dataset.atcost : ''; if (!cartId) return;
   const o = orders.find((x) => (x.cartId || x.orderId) === cartId && x.total !== '' && x.total !== undefined) || orders.find((x) => (x.cartId || x.orderId) === cartId); if (!o) return;
   const cost = Number((server && server.settings && server.settings.cost) || 0);
-  let v;
-  if (ac) v = (cost * Number(ac.dataset.n) + Number(ac.dataset.ship || 0)).toFixed(2);
-  else v = e.target.closest('tr').querySelector('.recv2').value.trim();
-  if (v === '' || !(Number(v) >= 0)) return flashMsg('Enter the amount received as a number.');
+  const btn = sv || ac, bottlesN = Number(btn.dataset.n), ship = Number(btn.dataset.ship || 0);
+  const don = ac ? 0 : Number(e.target.closest('tr').querySelector('.recv2').value.trim());
+  if (!(don >= 0)) return flashMsg('Enter the donation as a number.');
+  const v = (cost * bottlesN + ship + don).toFixed(2);   // received = cost of the bottles + shipping + the donation
   setStatus([o.orderId], o.status, false, v);
 });
