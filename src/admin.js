@@ -259,11 +259,13 @@ document.querySelectorAll('#tabs button').forEach((b) => { b.onclick = () => set
 setTab((location.hash || '#overview').slice(1));
 function renderOverview() {
   const rows = orders.filter((o) => o.status !== 'Cancelled' || true);
-  const waitingGift = rows.filter((o) => o.kind === 'Gift' && (o.giftState === 'Awaiting recipient' || o.giftState === 'Draft') && o.status !== 'Cancelled').length;
-  const cnt = (st) => rows.filter((o) => o.status === st && !(o.kind === 'Gift' && (o.giftState === 'Awaiting recipient' || o.giftState === 'Draft'))).length;
+  const PRE = ['Reserved', 'Payment pending', 'Paid'];
+  const isWait = (o) => o.kind === 'Gift' && (o.giftState === 'Awaiting recipient' || o.giftState === 'Draft') && PRE.includes(o.status);
+  const waitingGift = rows.filter(isWait).length;
+  const cnt = (st) => rows.filter((o) => o.status === st && !isWait(o)).length;
   const known = ['Reserved', 'Payment pending', 'Paid', 'On sheet', 'Printed', 'Shipped', 'Cancelled'];
   const other = {}; rows.forEach((o) => { if (!known.includes(o.status)) other[o.status] = (other[o.status] || 0) + 1; });
-  const needed = rows.filter((o) => ['Paid', 'On sheet', 'Printed', 'Shipped'].includes(o.status) && !(o.kind === 'Gift' && (o.giftState === 'Awaiting recipient' || o.giftState === 'Draft'))).length;
+  const needed = rows.filter((o) => ['Paid', 'On sheet', 'Printed', 'Shipped'].includes(o.status) && !isWait(o)).length;
   const ordered = (server && server.bottlesOrdered) || 0;
   const toOrder0 = Math.max(0, needed - ordered), sheetReady = cnt('Paid') >= ((server && server.settings && server.settings.sheetSize) || 3);
   const amz = sheetReady ? (toOrder0 > 0 ? [`Ready to order on Amazon`, toOrder0, 'overview'] : ['Amazon bottles ordered', '✓', 'overview']) : ['Amazon bottles (once a sheet is ready)', '—', 'overview'];
