@@ -35,7 +35,7 @@ async function load() {
 }
 
 function renderControls() {
-  $('#controls').hidden = !server;
+  $('#controls').hidden = !server; $('#emailsCard').hidden = !server;
   if (!server) return;
   const s = server.settings;
   $('#openToggle').checked = s.open;
@@ -138,6 +138,14 @@ function paidControls(o, row, autoSelect) {
   const b = document.createElement('button'); b.className = 'btn'; b.style.padding = '6px 12px'; b.textContent = 'Mark paid';
   b.onclick = () => { const v = inp.value.trim(); if (v !== '' && !(Number(v) >= 0)) return flashMsg('Enter the amount received as a number.'); setStatus([o.orderId], 'Paid', autoSelect, v); };
   row.appendChild(b);
+  const items = sameCart(o).filter((x) => x.design || x.kind === 'Gift').length || 1;
+  const cost = Number((server && server.settings && server.settings.cost) || 0);
+  if (server && server.settings && server.settings.pwyw && cost > 0) {   // friends and family who pay just the cost of materials: no donation
+    const c = document.createElement('button'); c.className = 'btn alt'; c.style.padding = '6px 12px'; c.textContent = 'Paid at cost';
+    c.title = `Mark paid with received = ${money(cost)} per bottle plus shipping, so nothing counts toward the donation`;
+    c.onclick = () => { const head = sameCart(o).find((x) => x.total !== '' && x.total !== undefined) || o; const v = (cost * items + Number(head.shippingCost || 0)).toFixed(2); inp.value = v; setStatus([o.orderId], 'Paid', autoSelect, v); };
+    row.appendChild(c);
+  }
 }
 async function setStatus(ids, status, autoSelect = false, received) {
   ids = [...ids];
@@ -198,3 +206,18 @@ async function open() {
 $('#go').onclick = open;
 $('#key').addEventListener('keydown', (e) => e.key === 'Enter' && open());
 if (!CFG.orderEndpoint || key) open();
+
+// ---- Emails: templates, what's scheduled, what went out ----
+const when = (w) => (/^\d{4}-/.test(w) ? new Date(w).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : esc(w));
+async function loadEmails() {
+  try {
+    flashMsg('Loading emails…'); const r = await api('email_overview'); const sc = r.schedule || {};
+    $('#emailBody').hidden = false;
+    $('#emailInfo').textContent = sc.auto ? 'Automatic emails are on (checks every 10 minutes).' : 'Automatic emails are OFF. Run setupTriggers once in the Apps Script editor.';
+    $('#emSched').innerHTML = '<tr><th>When</th><th>Email</th><th>To</th><th>Order</th></tr>' + ((sc.items || []).map((x) => `<tr><td>${when(x.when)}</td><td>${esc(x.type)}</td><td>${esc(x.to)}</td><td>${esc(x.order)}</td></tr>`).join('') || '<tr><td colspan="4"><i>Nothing waiting.</i></td></tr>');
+    $('#emLog').innerHTML = '<tr><th>Sent</th><th>Email</th><th>To</th><th>Subject</th><th>Order</th></tr>' + ((r.log || []).map((x) => `<tr><td>${when(x.sent)}</td><td>${esc(x.type)}${x.status === 'Sent' ? '' : ' ⚠️ ' + esc(x.status)}</td><td>${esc(x.to)}</td><td>${esc(x.subject)}</td><td>${esc(x.order)}</td></tr>`).join('') || '<tr><td colspan="5"><i>Nothing logged yet. Emails are logged from the moment this version of the script is deployed.</i></td></tr>');
+    $('#emTpl').innerHTML = (r.templates || []).map((t) => `<details class="tpl"><summary>${esc(t.name)} <span class="sub" style="margin:0">· to ${esc(t.to)} · ${esc(t.when)}</span></summary><p class="sub" style="margin:6px 0"><b>Subject:</b> ${esc(t.subject)}</p><pre>${esc(t.body)}</pre></details>`).join('') + '<p class="sub">Templates are the current wording with [brackets] where details fill in.</p>';
+    flashMsg('');
+  } catch (e) { flashMsg(e.message); }
+}
+$('#loadEmails').onclick = loadEmails;

@@ -28,6 +28,8 @@
 .oc .recv{width:6em;padding:5px 8px;font-size:14px}
 .ctl{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:6px 0}.ctl .f{margin:0 0 10px;min-width:120px}
 .codes{width:100%;border-collapse:collapse;font-size:14px}.codes td,.codes th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+.eh{margin:14px 0 6px;font:800 18px 'Fraunces';text-transform:uppercase}
+.tpl{border-bottom:1px solid var(--line);padding:6px 0}.tpl summary{cursor:pointer;font-weight:700}.tpl pre{white-space:pre-wrap;font:12px/1.5 ui-monospace,monospace;background:#faf8f4;padding:8px;border-radius:8px}
 .warn{background:#fff3e8;border:1px solid #f5cfa6;border-radius:10px;padding:8px 10px;font-size:13px;color:#8a4a10}
 </style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%8F%83%3C/text%3E%3C/svg%3E">
@@ -89,6 +91,16 @@
       </div>
     </div>
     <div class="grid" id="orders"></div>
+
+    <h2 style="margin-top:28px">Emails <small class="sub" style="font-size:13px;text-transform:none;letter-spacing:0">what goes out, what's scheduled, what already left</small></h2>
+    <div class="card" id="emailsCard" hidden>
+      <div class="ctl"><button class="btn alt" id="loadEmails">Load emails</button><span class="sub" id="emailInfo" style="margin:0"></span></div>
+      <div id="emailBody" hidden>
+        <h3 class="eh">Scheduled</h3><table class="codes" id="emSched"></table>
+        <h3 class="eh">Sent</h3><table class="codes" id="emLog"></table>
+        <h3 class="eh">Templates</h3><div id="emTpl"></div>
+      </div>
+    </div>
 
     <h2 style="margin-top:28px">Gang sheet <small class="sub" style="font-size:13px;text-transform:none;letter-spacing:0">22" wide, grows as you add orders · only Paid orders are ticked by default</small></h2>
     <p class="warn" id="unpaidWarn" hidden></p>

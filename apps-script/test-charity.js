@@ -50,4 +50,12 @@ t('payment-received email states the charity share from the amount received', ()
 
 console.log('Reserve mode still wins over pay what you want');
 t('reserve on → reserve price, no pwyw', () => { const s3 = create(); s3.post({ action: 'set_setting', key: K, name: 'RESERVE_MODE', value: 'TRUE' }); assert.equal(s3.get({ action: 'config' }).pwyw.on, false); assert.equal(s3.post(order({ amount: 5 })).pricing.unit, 85); });
+console.log('Email log + overview');
+s = pin(create());
+const e1 = s.post(order({ email: 'log1@example.com', amount: 35 }));
+t('every email sent is logged with a type and order', () => { const sh = s.sheets.Emails; assert.ok(sh && sh.rows.length > 1); const r = sh.rows.slice(1).find((x) => x[1] === 'log1@example.com'); assert.ok(r, 'buyer email logged'); assert.equal(r[3], 'Order confirmation'); assert.equal(r[5], 'Sent'); });
+t('email_overview needs the key', () => assert.equal(s.post({ action: 'email_overview', key: 'nope' }).ok, false));
+t('email_overview returns templates and the log, newest first', () => { const r = s.post({ action: 'email_overview', key: K }); assert.equal(r.ok, true); assert.ok(r.templates.length >= 10); assert.ok(r.templates.every((x) => x.subject && x.body && x.when)); assert.ok(r.log.length >= 2); assert.ok(r.templates.find((x) => x.id === 'order').body.indexOf('Gazelle Foundation') >= 0); });
+t('Paid at cost: received = $18 per bottle gives no donation', () => { paid(s, e1.orderId, 18); assert.equal(s.get({ action: 'config' }).charity.raised, 0); });
+
 console.log(`\n${pass} passed`);
