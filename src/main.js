@@ -21,11 +21,12 @@ const PW = () => !!live.pwyw.on && !live.reserve.on;
 const pwUnit = () => { const n = Math.round(Number(myAmount) * 100) / 100; return n > 0 ? Math.min(500, Math.max(1, n)) : live.pwyw.suggested; };
 
 const DIST = ['5K', '10K', '12K', '10 MI', '13.1', '26.2', '50K', '50 MI', '100 MI', 'TRI', 'RIDE', 'TRAIL'];
+// sample numbers: an ordinary, active year, so nobody feels behind when they compare
 const STAT_DEFS = [
-  { key: 'distance', label: 'Total distance', unit: 'mi', value: '1678', on: true },
-  { key: 'time', label: 'Total time', unit: 'hrs', value: '244', on: true },
-  { key: 'elevation', label: 'Total elevation', unit: 'ft', value: '46401', on: true },
-  { key: 'days', label: 'Total days active', unit: '', value: '216', on: true },
+  { key: 'distance', label: 'Total distance', unit: 'mi', value: '412', on: true },
+  { key: 'time', label: 'Total time', unit: 'hrs', value: '86', on: true },
+  { key: 'elevation', label: 'Total elevation', unit: 'ft', value: '9850', on: true },
+  { key: 'days', label: 'Total days active', unit: '', value: '124', on: true },
 ];
 const ACTIVITIES = [['Running', '🏃'], ['Biking', '🚴'], ['Yoga', '🧘'], ['Pilates', '🤸'], ['Gym', '🏋️'], ['Swimming', '🏊'], ['Hiking', '🥾'], ['Walking', '🚶']];
 const MILESTONES = [['Got engaged', '💎'], ['Got married', '💍'], ['Moved', '📦'], ['New job', '💼'], ['New dog', '🐶'], ['New baby', '👶'], ['Graduated', '🎓'], ['Bought a home', '🔑']];
@@ -37,11 +38,20 @@ const SAMPLE_ON = new Set(['Running', 'Biking', 'Yoga', 'Hiking', 'New job', 'Mo
 const fresh = () => ({
   v: 2, name: '', year: YEAR,
   stats: STAT_DEFS.map((s) => ({ ...s })), customStats: [],
-  races: [{ dist: '13.1', place: 'Houston' }, { dist: '26.2', place: 'Boston' }, { dist: '13.1', place: 'Austin' }],
+  races: [{ dist: '13.1', place: 'Houston' }, { dist: '10K', place: 'Dallas' }, { dist: '13.1', place: 'Austin' }],
   pills: PILLS.map((t, i) => ({ text: t, on: i < 2 })), customBadges: ['Run with Joy', "Gilbert's Gazelles"],
   palette: DEFAULT_PALETTE, order: [], pos: {}, colors: {},
   activities: ACTIVITIES.map(([text, icon]) => ({ text, icon, on: SAMPLE_ON.has(text) })), milestones: MILESTONES.concat(FUN).map(([text, icon]) => ({ text, icon, on: SAMPLE_ON.has(text) })),
 });
+// designs saved in the browser while the samples were bigger: swap them only if every number is untouched
+const OLD_SAMPLES = { distance: '1678', time: '244', elevation: '46401', days: '216' };
+const freshenSamples = (d) => {
+  if (Object.keys(OLD_SAMPLES).every((k) => (d.stats.find((s) => s.key === k) || {}).value === OLD_SAMPLES[k])) {
+    d.stats.forEach((s) => { const n = STAT_DEFS.find((x) => x.key === s.key); if (n) s.value = n.value; });
+    (d.races || []).forEach((x) => { if (x.dist === '26.2' && x.place === 'Boston') { x.dist = '10K'; x.place = 'Dallas'; } });
+  }
+  return d;
+};
 const upgrade = (d) => {
   const f = fresh(); d.activities = d.activities || f.activities; d.milestones = d.milestones || f.milestones; f.milestones.forEach((m) => { if (!d.milestones.some((o) => o.text === m.text)) d.milestones.push(m); }); d.activities = d.activities.filter((a) => f.activities.some((o) => o.text === a.text)); d.milestones = d.milestones.filter((m) => f.milestones.some((o) => o.text === m.text)); d.colors = d.colors || {}; d.year = YEAR;
   d.stats = f.stats.map((x) => Object.assign({}, x, (d.stats.find((o) => o.key === x.key) || {})));                 // retired stats (PRs, kudos, longest run) drop out
@@ -58,7 +68,7 @@ const GIFT_FULL = String(QP.get('full') || QH.get('full') || '').replace(/[^\p{L
 let GIFT_HAND = (QP.get('hand') || QH.get('hand') || '') === '1';                                                            // optional: hand-delivered, so no address needed
 const blank = () => { const f = fresh(); f.stats.forEach((x) => { x.value = ''; x.on = false; }); f.races = []; f.customBadges = []; f.pills.forEach((x) => (x.on = false)); return f; };
 let state = fresh();   // gift recipients start from the same sample bottle as the main page
-if (!giftMode) { try { const s = JSON.parse(localStorage.getItem('bottle_state') || 'null'); if (s && s.stats && s.v === 2) state = upgrade(s); } catch (e) {} }
+if (!giftMode) { try { const s = JSON.parse(localStorage.getItem('bottle_state') || 'null'); if (s && s.stats && s.v === 2) state = upgrade(freshenSamples(s)); } catch (e) {} }
 // reserve mode: the preview always shows last year's sample stats (they're replaced with the real ones once Strava's Year in Sport is out)
 if (giftMode || live.reserve.on) { state.stats = STAT_DEFS.map((x) => ({ ...x })); state.customStats = []; }
 const MAX_CART = 10;
